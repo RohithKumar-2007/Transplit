@@ -1,13 +1,7 @@
 import { useEffect, useState } from 'react';
 import { addParticipant, fetchTripById, removeParticipant } from '../utils/api';
+import { getParticipantInitials } from '../utils/tripHelpers';
 import '../styles/modal.css';
-
-function getInitials(name) {
-  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return '?';
-  if (parts.length === 1) return parts[0][0].toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
 
 function ParticipantsManager({ trip, onClose, onParticipantsUpdated }) {
   const [participants, setParticipants] = useState(
@@ -226,7 +220,7 @@ function ParticipantsManager({ trip, onClose, onParticipantsUpdated }) {
                   <li key={participant._id} className="participant-row">
                     <div className="participant-info">
                       <span className="participant-avatar" aria-hidden="true">
-                        {getInitials(participant.name)}
+                        {getParticipantInitials(participant.name)}
                       </span>
                       <span className="participant-name">{participant.name}</span>
                     </div>

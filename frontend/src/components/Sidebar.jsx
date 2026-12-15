@@ -1,8 +1,4 @@
-const NAV_ITEMS = [
-  { id: 'dashboard', label: 'Dashboard', active: true },
-  { id: 'trips', label: 'My Trips', active: false },
-  { id: 'settings', label: 'Settings', active: false },
-];
+import { Link, useLocation } from 'react-router-dom';
 
 function NavIcon({ id }) {
   if (id === 'dashboard') {
@@ -35,6 +31,9 @@ function NavIcon({ id }) {
 }
 
 function Sidebar({ isOpen, onClose }) {
+  const { pathname } = useLocation();
+  const isTripPage = pathname.startsWith('/trips/');
+
   return (
     <>
       {isOpen && <div className="sidebar-backdrop" onClick={onClose} aria-hidden="true" />}
@@ -55,21 +54,37 @@ function Sidebar({ isOpen, onClose }) {
           </div>
 
           <nav className="sidebar-nav">
-            {NAV_ITEMS.map((item) => (
-              <a
-                key={item.id}
-                href={`#${item.id}`}
-                onClick={(e) => {
-                  e.preventDefault();
-                  onClose();
-                }}
-                className={`nav-item ${item.active ? 'nav-item--active' : ''}`}
-                aria-current={item.active ? 'page' : undefined}
-              >
-                <NavIcon id={item.id} />
-                <span>{item.label}</span>
-              </a>
-            ))}
+            <Link
+              to="/"
+              onClick={onClose}
+              className={`nav-item ${!isTripPage ? 'nav-item--active' : ''}`}
+              aria-current={!isTripPage ? 'page' : undefined}
+            >
+              <NavIcon id="dashboard" />
+              <span>Dashboard</span>
+            </Link>
+
+            <Link
+              to="/"
+              onClick={onClose}
+              className={`nav-item ${isTripPage ? 'nav-item--active' : ''}`}
+              aria-current={isTripPage ? 'page' : undefined}
+            >
+              <NavIcon id="trips" />
+              <span>My Trips</span>
+            </Link>
+
+            <a
+              href="#settings"
+              onClick={(e) => {
+                e.preventDefault();
+                onClose();
+              }}
+              className="nav-item"
+            >
+              <NavIcon id="settings" />
+              <span>Settings</span>
+            </a>
           </nav>
         </div>
 

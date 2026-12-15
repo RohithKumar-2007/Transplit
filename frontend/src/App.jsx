@@ -1,7 +1,9 @@
 import { useState } from 'react';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import Sidebar from './components/Sidebar';
 import Topbar from './components/Topbar';
 import Dashboard from './pages/Dashboard';
+import TripDetails from './pages/TripDetails';
 import './styles/layout.css';
 
 function App() {
@@ -15,7 +17,11 @@ function App() {
         <Topbar onMenuToggle={() => setSidebarOpen((open) => !open)} />
 
         <main className="page-content">
-          <Dashboard />
+          <Routes>
+            <Route path="/" element={<Dashboard />} />
+            <Route path="/trips/:id" element={<TripDetails />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
         </main>
       </div>
     </div>

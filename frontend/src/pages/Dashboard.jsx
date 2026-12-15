@@ -231,6 +231,7 @@ function Dashboard() {
             {trips.map((trip) => (
               <TripCard
                 key={trip._id}
+                id={trip._id}
                 name={trip.name}
                 destination={trip.destination}
                 startDate={trip.startDate}

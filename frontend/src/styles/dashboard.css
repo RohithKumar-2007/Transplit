@@ -321,17 +321,41 @@
   margin-top: auto;
   padding-top: 12px;
   border-top: 1px solid var(--color-border-soft);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.btn-view-details {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-forest-800);
+  background-color: var(--color-forest-800);
+  color: #fbf9f4;
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-decoration: none;
+  text-align: center;
+  transition: background-color 0.15s ease;
+}
+
+.btn-view-details:hover {
+  background-color: var(--color-forest-900);
 }
 
 .btn-manage-friends {
   width: 100%;
-  padding: 9px 14px;
+  padding: 9px 12px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--color-forest-700);
   background-color: var(--color-forest-50);
   color: var(--color-forest-900);
   font-family: inherit;
-  font-size: 0.88rem;
+  font-size: 0.86rem;
   font-weight: 600;
   cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease;

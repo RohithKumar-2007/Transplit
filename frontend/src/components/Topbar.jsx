@@ -1,4 +1,9 @@
+import { useLocation } from 'react-router-dom';
+
 function Topbar({ onMenuToggle }) {
+  const { pathname } = useLocation();
+  const isTripPage = pathname.startsWith('/trips/');
+
   return (
     <header className="topbar">
       <div className="topbar-left">
@@ -15,9 +20,11 @@ function Topbar({ onMenuToggle }) {
           </svg>
         </button>
         <div>
-          <h1 className="topbar-title">Dashboard</h1>
+          <h1 className="topbar-title">{isTripPage ? 'Trip Details' : 'Dashboard'}</h1>
           <p className="topbar-subtitle">
-            Welcome back! Organize your group trips and shared expenses in one place.
+            {isTripPage
+              ? 'View trip overview, travel buddies, and upcoming expenses.'
+              : 'Welcome back! Organize your group trips and shared expenses in one place.'}
           </p>
         </div>
       </div>

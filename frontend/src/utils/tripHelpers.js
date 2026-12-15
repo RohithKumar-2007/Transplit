@@ -1,3 +1,5 @@
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
 /**
  * Convert a stored date string/Date into a UTC calendar-day timestamp (midnight UTC)
  * so date-only comparisons do not shift across timezones.
@@ -40,6 +42,20 @@ export function getTripStatus(startDate, endDate, referenceDate = new Date()) {
 }
 
 /**
+ * Calculate inclusive trip duration in days (counting both startDate and endDate).
+ */
+export function getTripDurationDays(startDate, endDate) {
+  const startDay = toUtcDayTimestamp(startDate);
+  const endDay = toUtcDayTimestamp(endDate);
+
+  if (startDay === null || endDay === null || endDay < startDay) {
+    return null;
+  }
+
+  return Math.round((endDay - startDay) / MS_PER_DAY) + 1;
+}
+
+/**
  * Format an ISO date using Indian date formatting (e.g. "20 Dec 2026").
  */
 export function formatIndianDate(dateValue) {
@@ -58,4 +74,14 @@ export function formatIndianDate(dateValue) {
     year: 'numeric',
     timeZone: 'UTC',
   }).format(date);
+}
+
+/**
+ * Derive 1-2 uppercase initials from a participant's name.
+ */
+export function getParticipantInitials(name) {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  if (parts.length === 1) return parts[0][0].toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }

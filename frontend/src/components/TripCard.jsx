@@ -1,6 +1,7 @@
+import { Link } from 'react-router-dom';
 import { formatIndianDate, getTripStatus } from '../utils/tripHelpers';
 
-function TripCard({ name, destination, startDate, endDate, participants = [], onManageFriends }) {
+function TripCard({ id, name, destination, startDate, endDate, participants = [], onManageFriends }) {
   const status = getTripStatus(startDate, endDate);
   const statusClass = `trip-status trip-status--${status.toLowerCase()}`;
   const participantCount = Array.isArray(participants) ? participants.length : 0;
@@ -55,6 +56,9 @@ function TripCard({ name, destination, startDate, endDate, participants = [], on
         </div>
 
         <div className="trip-card-footer">
+          <Link to={`/trips/${id}`} className="btn-view-details">
+            View Details
+          </Link>
           <button
             type="button"
             className="btn-manage-friends"
