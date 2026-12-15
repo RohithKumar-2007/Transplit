@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import CreateTripForm from '../components/CreateTripForm';
 import SummaryCard from '../components/SummaryCard';
 import TripCard from '../components/TripCard';
 import { fetchTrips } from '../utils/api';
@@ -9,6 +10,8 @@ function Dashboard() {
   const [trips, setTrips] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [successMessage, setSuccessMessage] = useState('');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -34,7 +37,7 @@ function Dashboard() {
     return () => controller.abort();
   }, []);
 
-  const handleRetry = async () => {
+  const reloadTrips = async () => {
     setLoading(true);
     setError('');
 
@@ -46,6 +49,17 @@ function Dashboard() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const openCreateModal = () => {
+    setSuccessMessage('');
+    setIsCreateModalOpen(true);
+  };
+
+  const handleTripCreated = async () => {
+    setIsCreateModalOpen(false);
+    setSuccessMessage('Trip created successfully!');
+    await reloadTrips();
   };
 
   const totalTrips = trips.length;
@@ -107,8 +121,24 @@ function Dashboard() {
     },
   ];
 
+  const formattedError = error ? `${error.replace(/\.$/, '')}.` : '';
+
   return (
     <div className="dashboard">
+      {successMessage && (
+        <div className="success-banner" role="status" aria-live="polite">
+          <span>{successMessage}</span>
+          <button
+            type="button"
+            className="success-banner-close"
+            onClick={() => setSuccessMessage('')}
+            aria-label="Dismiss notification"
+          >
+            ×
+          </button>
+        </div>
+      )}
+
       <section className="summary-grid" aria-label="Dashboard overview">
         {summaryStats.map((stat) => (
           <SummaryCard
@@ -123,12 +153,22 @@ function Dashboard() {
 
       <section className="trips-section" aria-labelledby="your-trips-heading">
         <div className="section-header">
-          <h2 id="your-trips-heading" className="section-title">Your Trips</h2>
-          {!loading && !error && (
-            <span className="section-caption">
-              {totalTrips === 1 ? '1 trip loaded' : `${totalTrips} trips loaded`}
-            </span>
-          )}
+          <div className="section-header-left">
+            <h2 id="your-trips-heading" className="section-title">Your Trips</h2>
+            {!loading && !error && (
+              <span className="section-caption">
+                {totalTrips === 1 ? '1 trip loaded' : `${totalTrips} trips loaded`}
+              </span>
+            )}
+          </div>
+
+          <button
+            type="button"
+            className="btn-primary btn-create-trip"
+            onClick={openCreateModal}
+          >
+            + Create New Trip
+          </button>
         </div>
 
         {loading && (
@@ -143,12 +183,12 @@ function Dashboard() {
           <div className="state-card state-card--error" role="alert">
             <p className="state-title">Unable to load trips</p>
             <p className="state-description">
-              {error} Please make sure the backend server is running.
+              {formattedError} Please make sure the backend server is running.
             </p>
             <button
               type="button"
               className="btn-primary"
-              onClick={handleRetry}
+              onClick={reloadTrips}
             >
               Retry
             </button>
@@ -163,9 +203,8 @@ function Dashboard() {
             </p>
             <button
               type="button"
-              className="btn-primary btn-primary--placeholder"
-              disabled
-              title="Trip creation will be added in Task 12"
+              className="btn-primary"
+              onClick={openCreateModal}
             >
               Create Trip
             </button>
@@ -187,6 +226,12 @@ function Dashboard() {
           </div>
         )}
       </section>
+
+      <CreateTripForm
+        isOpen={isCreateModalOpen}
+        onClose={() => setIsCreateModalOpen(false)}
+        onTripCreated={handleTripCreated}
+      />
     </div>
   );
 }
