@@ -130,8 +130,116 @@ const getTripById = async (req, res) => {
   }
 };
 
+// POST /api/trips/:id/participants
+const addParticipant = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { name } = req.body || {};
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid trip ID',
+      });
+    }
+
+    if (typeof name !== 'string' || name.trim().length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Participant name is required',
+      });
+    }
+
+    const trimmedName = name.trim();
+    const trip = await Trip.findById(id);
+
+    if (!trip) {
+      return res.status(404).json({
+        success: false,
+        message: 'Trip not found',
+      });
+    }
+
+    const normalizedName = trimmedName.toLowerCase();
+    const isDuplicate = trip.participants.some(
+      (participant) => participant.name.trim().toLowerCase() === normalizedName
+    );
+
+    if (isDuplicate) {
+      return res.status(409).json({
+        success: false,
+        message: 'A participant with this name already exists in this trip',
+      });
+    }
+
+    trip.participants.push({ name: trimmedName });
+    const updatedTrip = await trip.save();
+    const newParticipant = updatedTrip.participants[updatedTrip.participants.length - 1];
+
+    return res.status(201).json({
+      success: true,
+      message: 'Participant added successfully',
+      data: newParticipant,
+    });
+  } catch (error) {
+    return handleControllerError(res, error, 'Failed to add participant');
+  }
+};
+
+// DELETE /api/trips/:id/participants/:participantId
+const removeParticipant = async (req, res) => {
+  try {
+    const { id, participantId } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid trip ID',
+      });
+    }
+
+    if (!mongoose.Types.ObjectId.isValid(participantId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid participant ID',
+      });
+    }
+
+    const trip = await Trip.findById(id);
+
+    if (!trip) {
+      return res.status(404).json({
+        success: false,
+        message: 'Trip not found',
+      });
+    }
+
+    const participant = trip.participants.id(participantId);
+
+    if (!participant) {
+      return res.status(404).json({
+        success: false,
+        message: 'Participant not found in this trip',
+      });
+    }
+
+    trip.participants.pull({ _id: participantId });
+    await trip.save();
+
+    return res.status(200).json({
+      success: true,
+      message: 'Participant removed successfully',
+      data: { _id: participantId },
+    });
+  } catch (error) {
+    return handleControllerError(res, error, 'Failed to remove participant');
+  }
+};
+
 module.exports = {
   createTrip,
   getAllTrips,
   getTripById,
+  addParticipant,
+  removeParticipant,
 };

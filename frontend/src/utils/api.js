@@ -28,6 +28,14 @@ export async function fetchTrips(signal) {
 }
 
 /**
+ * Fetch a single trip (including its participants) via GET /api/trips/:id.
+ */
+export async function fetchTripById(tripId, signal) {
+  const response = await fetch(`${API_BASE_URL}/api/trips/${tripId}`, { signal });
+  return parseApiResponse(response, 'Unable to load trip participants.');
+}
+
+/**
  * Create a new trip via POST /api/trips and return the saved trip document.
  */
 export async function createTrip(tripData) {
@@ -40,4 +48,33 @@ export async function createTrip(tripData) {
   });
 
   return parseApiResponse(response, 'Unable to create trip.');
+}
+
+/**
+ * Add a participant to an existing trip via POST /api/trips/:id/participants.
+ */
+export async function addParticipant(tripId, name) {
+  const response = await fetch(`${API_BASE_URL}/api/trips/${tripId}/participants`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ name }),
+  });
+
+  return parseApiResponse(response, 'Unable to add participant.');
+}
+
+/**
+ * Remove a participant from a trip via DELETE /api/trips/:id/participants/:participantId.
+ */
+export async function removeParticipant(tripId, participantId) {
+  const response = await fetch(
+    `${API_BASE_URL}/api/trips/${tripId}/participants/${participantId}`,
+    {
+      method: 'DELETE',
+    }
+  );
+
+  return parseApiResponse(response, 'Unable to remove participant.');
 }

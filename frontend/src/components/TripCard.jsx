@@ -1,6 +1,6 @@
 import { formatIndianDate, getTripStatus } from '../utils/tripHelpers';
 
-function TripCard({ name, destination, startDate, endDate, participants = [] }) {
+function TripCard({ name, destination, startDate, endDate, participants = [], onManageFriends }) {
   const status = getTripStatus(startDate, endDate);
   const statusClass = `trip-status trip-status--${status.toLowerCase()}`;
   const participantCount = Array.isArray(participants) ? participants.length : 0;
@@ -52,6 +52,16 @@ function TripCard({ name, destination, startDate, endDate, participants = [] }) 
             </svg>
             <span>{participantLabel}</span>
           </div>
+        </div>
+
+        <div className="trip-card-footer">
+          <button
+            type="button"
+            className="btn-manage-friends"
+            onClick={onManageFriends}
+          >
+            Manage Friends
+          </button>
         </div>
       </div>
     </article>

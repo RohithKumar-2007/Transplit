@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import CreateTripForm from '../components/CreateTripForm';
+import ParticipantsManager from '../components/ParticipantsManager';
 import SummaryCard from '../components/SummaryCard';
 import TripCard from '../components/TripCard';
 import { fetchTrips } from '../utils/api';
@@ -11,6 +12,7 @@ function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [selectedTrip, setSelectedTrip] = useState(null);
   const [successMessage, setSuccessMessage] = useState('');
 
   useEffect(() => {
@@ -60,6 +62,19 @@ function Dashboard() {
     setIsCreateModalOpen(false);
     setSuccessMessage('Trip created successfully!');
     await reloadTrips();
+  };
+
+  const handleParticipantsUpdated = (tripId, updatedParticipants) => {
+    setTrips((prevTrips) =>
+      prevTrips.map((trip) =>
+        trip._id === tripId ? { ...trip, participants: updatedParticipants } : trip
+      )
+    );
+    setSelectedTrip((prevTrip) =>
+      prevTrip && prevTrip._id === tripId
+        ? { ...prevTrip, participants: updatedParticipants }
+        : prevTrip
+    );
   };
 
   const totalTrips = trips.length;
@@ -221,6 +236,7 @@ function Dashboard() {
                 startDate={trip.startDate}
                 endDate={trip.endDate}
                 participants={trip.participants}
+                onManageFriends={() => setSelectedTrip(trip)}
               />
             ))}
           </div>
@@ -232,6 +248,15 @@ function Dashboard() {
         onClose={() => setIsCreateModalOpen(false)}
         onTripCreated={handleTripCreated}
       />
+
+      {selectedTrip && (
+        <ParticipantsManager
+          key={selectedTrip._id}
+          trip={selectedTrip}
+          onClose={() => setSelectedTrip(null)}
+          onParticipantsUpdated={handleParticipantsUpdated}
+        />
+      )}
     </div>
   );
 }
