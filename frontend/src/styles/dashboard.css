@@ -4,22 +4,22 @@
   gap: 36px;
 }
 
-/* Overview Summary Cards */
+/* Overview Summary Cards (4 cards on desktop) */
 .summary-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 20px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
 }
 
 .summary-card {
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  padding: 22px 24px;
+  padding: 20px 22px;
   box-shadow: var(--shadow-card);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 .summary-card-header {
@@ -47,12 +47,18 @@
   flex-shrink: 0;
 }
 
+.currency-glyph {
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
 .summary-card-value {
-  font-size: 1.9rem;
+  font-size: 1.65rem;
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--color-forest-900);
-  line-height: 1.1;
+  line-height: 1.15;
 }
 
 .summary-card-hint {
@@ -127,6 +133,7 @@
   font-weight: 600;
   padding: 4px 10px;
   border-radius: var(--radius-pill);
+  flex-shrink: 0;
 }
 
 .trip-status--active {
@@ -173,7 +180,81 @@
   color: var(--color-text-secondary);
 }
 
-@media (max-width: 1080px) {
+/* Loading, Error, and Empty State Cards */
+.state-card {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 36px 24px;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+}
+
+.state-card--error {
+  border-color: #e4c8c4;
+  background-color: #fdfaf9;
+}
+
+.state-title {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: var(--color-forest-900);
+}
+
+.state-card--error .state-title {
+  color: #7d2f27;
+}
+
+.state-description {
+  margin: 0;
+  max-width: 440px;
+  font-size: 0.9rem;
+  color: var(--color-text-secondary);
+}
+
+.loading-spinner {
+  width: 28px;
+  height: 28px;
+  border: 3px solid var(--color-forest-100);
+  border-top-color: var(--color-forest-800);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.btn-primary {
+  margin-top: 6px;
+  padding: 10px 20px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-forest-800);
+  background-color: var(--color-forest-800);
+  color: #fbf9f4;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background-color: var(--color-forest-900);
+}
+
+.btn-primary--placeholder:disabled {
+  opacity: 0.72;
+  cursor: not-allowed;
+}
+
+@media (max-width: 1120px) {
   .summary-grid,
   .trips-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
