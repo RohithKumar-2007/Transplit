@@ -78,3 +78,27 @@ export async function removeParticipant(tripId, participantId) {
 
   return parseApiResponse(response, 'Unable to remove participant.');
 }
+
+/**
+ * Create a new expense for a trip via POST /api/trips/:tripId/expenses.
+ */
+export async function createExpense(tripId, expenseData) {
+  const response = await fetch(`${API_BASE_URL}/api/trips/${tripId}/expenses`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(expenseData),
+  });
+
+  return parseApiResponse(response, 'Unable to save expense.');
+}
+
+/**
+ * Retrieve all expenses belonging to one trip via GET /api/trips/:tripId/expenses.
+ */
+export async function getTripExpenses(tripId, signal) {
+  const response = await fetch(`${API_BASE_URL}/api/trips/${tripId}/expenses`, { signal });
+  const data = await parseApiResponse(response, 'Unable to load expenses. Please try again.');
+  return Array.isArray(data) ? data : [];
+}

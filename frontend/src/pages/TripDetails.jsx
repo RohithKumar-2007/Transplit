@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import AddExpenseForm from '../components/AddExpenseForm';
 import ParticipantsManager from '../components/ParticipantsManager';
-import { fetchTripById } from '../utils/api';
+import { fetchTripById, getTripExpenses } from '../utils/api';
+import { formatPaiseToRupees } from '../utils/splitCalculations';
 import {
   formatIndianDate,
   getParticipantInitials,
@@ -15,6 +16,11 @@ function TripDetailsContent({ tripId }) {
   const [trip, setTrip] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  const [expenses, setExpenses] = useState([]);
+  const [expensesLoading, setExpensesLoading] = useState(true);
+  const [expensesError, setExpensesError] = useState('');
+
   const [isManagingFriends, setIsManagingFriends] = useState(false);
   const [isAddingExpense, setIsAddingExpense] = useState(false);
   const [expenseConfirmation, setExpenseConfirmation] = useState('');
@@ -22,38 +28,74 @@ function TripDetailsContent({ tripId }) {
   useEffect(() => {
     const controller = new AbortController();
 
-    async function loadTrip() {
-      try {
-        const data = await fetchTripById(tripId, controller.signal);
-        setTrip(data);
-        setError('');
-      } catch (err) {
-        if (err.name === 'AbortError') {
-          return;
-        }
-        setError(err.message || 'Unable to load trip details.');
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
+    async function loadTripAndExpenses() {
+      const [tripResult, expensesResult] = await Promise.allSettled([
+        fetchTripById(tripId, controller.signal),
+        getTripExpenses(tripId, controller.signal),
+      ]);
+
+      if (controller.signal.aborted) {
+        return;
       }
+
+      if (tripResult.status === 'fulfilled') {
+        setTrip(tripResult.value);
+        setError('');
+      } else {
+        setError(tripResult.reason?.message || 'Unable to load trip details.');
+      }
+      setLoading(false);
+
+      if (expensesResult.status === 'fulfilled') {
+        setExpenses(expensesResult.value);
+        setExpensesError('');
+      } else {
+        setExpensesError('Unable to load expenses. Please try again.');
+      }
+      setExpensesLoading(false);
     }
 
-    loadTrip();
+    loadTripAndExpenses();
     return () => controller.abort();
   }, [tripId]);
 
-  const handleRetry = async () => {
+  const handleRetryTrip = async () => {
     setLoading(true);
     setError('');
+    setExpensesLoading(true);
+    setExpensesError('');
+
+    const [tripResult, expensesResult] = await Promise.allSettled([
+      fetchTripById(tripId),
+      getTripExpenses(tripId),
+    ]);
+
+    if (tripResult.status === 'fulfilled') {
+      setTrip(tripResult.value);
+    } else {
+      setError(tripResult.reason?.message || 'Unable to load trip details.');
+    }
+    setLoading(false);
+
+    if (expensesResult.status === 'fulfilled') {
+      setExpenses(expensesResult.value);
+    } else {
+      setExpensesError('Unable to load expenses. Please try again.');
+    }
+    setExpensesLoading(false);
+  };
+
+  const handleRetryExpenses = async () => {
+    setExpensesLoading(true);
+    setExpensesError('');
 
     try {
-      const data = await fetchTripById(tripId);
-      setTrip(data);
-    } catch (err) {
-      setError(err.message || 'Unable to load trip details.');
+      const list = await getTripExpenses(tripId);
+      setExpenses(list);
+    } catch {
+      setExpensesError('Unable to load expenses. Please try again.');
     } finally {
-      setLoading(false);
+      setExpensesLoading(false);
     }
   };
 
@@ -65,11 +107,17 @@ function TripDetailsContent({ tripId }) {
     );
   };
 
-  const handleExpensePrepared = (preparedExpense) => {
+  const handleExpenseCreated = (savedExpense) => {
     setIsAddingExpense(false);
-    setExpenseConfirmation(
-      `Expense "${preparedExpense.title}" (₹${preparedExpense.amount.toFixed(2)} / ${preparedExpense.amountPaise} paise) validated and ready.`
+    setExpenses((prev) =>
+      [savedExpense, ...prev].sort((a, b) => {
+        const dateDiff = new Date(b.expenseDate) - new Date(a.expenseDate);
+        if (dateDiff !== 0) return dateDiff;
+        return new Date(b.createdAt) - new Date(a.createdAt);
+      })
     );
+    setExpensesError('');
+    setExpenseConfirmation('Expense added successfully!');
   };
 
   if (loading) {
@@ -110,7 +158,7 @@ function TripDetailsContent({ tripId }) {
           </p>
           <div className="state-actions">
             {!isInvalidOrMissing && (
-              <button type="button" className="btn-secondary" onClick={handleRetry}>
+              <button type="button" className="btn-secondary" onClick={handleRetryTrip}>
                 Retry
               </button>
             )}
@@ -124,6 +172,8 @@ function TripDetailsContent({ tripId }) {
   }
 
   const participants = Array.isArray(trip.participants) ? trip.participants : [];
+  const participantNameById = new Map(participants.map((p) => [p._id, p.name]));
+
   const status = getTripStatus(trip.startDate, trip.endDate);
   const statusClass = `trip-status trip-status--${status.toLowerCase()}`;
   const durationDays = getTripDurationDays(trip.startDate, trip.endDate);
@@ -135,6 +185,9 @@ function TripDetailsContent({ tripId }) {
   const participantCountLabel = participants.length === 1
     ? '1 friend'
     : `${participants.length} friends`;
+  const expenseCountLabel = expenses.length === 1
+    ? '1 expense'
+    : `${expenses.length} expenses`;
 
   return (
     <div className="trip-details">
@@ -233,12 +286,14 @@ function TripDetailsContent({ tripId }) {
         )}
       </section>
 
-      {/* Trip Expenses Placeholder Section */}
+      {/* Trip Expenses Section */}
       <section className="details-section" aria-labelledby="trip-expenses-heading">
         <div className="details-section-header">
           <div className="details-section-title-group">
             <h3 id="trip-expenses-heading" className="section-title">Trip Expenses</h3>
-            <span className="details-count-badge">₹ INR</span>
+            {!expensesLoading && !expensesError && (
+              <span className="details-count-badge">{expenseCountLabel}</span>
+            )}
           </div>
 
           <button
@@ -267,13 +322,74 @@ function TripDetailsContent({ tripId }) {
           </div>
         )}
 
-        <div className="expenses-placeholder">
-          <div className="expenses-placeholder-icon" aria-hidden="true">₹</div>
-          <p className="state-title">No expenses recorded yet.</p>
-          <p className="state-description">
-            Your shared trip expenses will appear here.
-          </p>
-        </div>
+        {expensesLoading && (
+          <div className="expenses-placeholder" role="status" aria-live="polite">
+            <div className="loading-spinner" aria-hidden="true" />
+            <p className="state-title">Loading expenses...</p>
+          </div>
+        )}
+
+        {!expensesLoading && expensesError && (
+          <div className="expenses-state-error" role="alert">
+            <p className="state-title">{expensesError}</p>
+            <button type="button" className="btn-primary" onClick={handleRetryExpenses}>
+              Retry
+            </button>
+          </div>
+        )}
+
+        {!expensesLoading && !expensesError && expenses.length === 0 && (
+          <div className="expenses-placeholder">
+            <div className="expenses-placeholder-icon" aria-hidden="true">₹</div>
+            <p className="state-title">No expenses yet. Add your first trip expense to get started.</p>
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={() => {
+                setExpenseConfirmation('');
+                setIsAddingExpense(true);
+              }}
+            >
+              + Add Expense
+            </button>
+          </div>
+        )}
+
+        {!expensesLoading && !expensesError && expenses.length > 0 && (
+          <ul className="expenses-list" aria-label="Saved trip expenses">
+            {expenses.map((expense) => {
+              const payerName = participantNameById.get(expense.paidBy) || 'Trip member';
+              const shareCount = Array.isArray(expense.splits) ? expense.splits.length : 0;
+              const splitLabel = expense.splitType === 'equal' ? 'Equal Split' : 'Subset Split';
+              const sharedLabel = shareCount === 1
+                ? 'Shared by 1 participant.'
+                : `Shared by ${shareCount} participants.`;
+
+              return (
+                <li key={expense._id} className="expense-item">
+                  <div className="expense-item-main">
+                    <div className="expense-item-top">
+                      <h4 className="expense-item-title">{expense.title}</h4>
+                      <span className="expense-item-amount">
+                        ₹{formatPaiseToRupees(expense.amountPaise)}
+                      </span>
+                    </div>
+
+                    <div className="expense-item-meta">
+                      <span>{expense.category} · {formatIndianDate(expense.expenseDate)}</span>
+                      <span className="expense-split-pill">{splitLabel}</span>
+                    </div>
+
+                    <div className="expense-item-details">
+                      <span>Paid by {payerName}</span>
+                      <span>{sharedLabel}</span>
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </section>
 
       {isManagingFriends && (
@@ -290,7 +406,7 @@ function TripDetailsContent({ tripId }) {
           key={trip._id}
           trip={trip}
           onClose={() => setIsAddingExpense(false)}
-          onExpensePrepared={handleExpensePrepared}
+          onExpenseCreated={handleExpenseCreated}
         />
       )}
     </div>

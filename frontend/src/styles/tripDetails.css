@@ -260,3 +260,92 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Saved Expense List & States */
+.expenses-state-error {
+  padding: 24px 20px;
+  border-radius: var(--radius-md);
+  border: 1px solid #e4c8c4;
+  background-color: #fdf6f5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+}
+
+.expenses-state-error .state-title {
+  color: #7d2f27;
+}
+
+.expenses-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.expense-item {
+  padding: 16px 18px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-soft);
+  background-color: var(--color-cream-50);
+}
+
+.expense-item-main {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.expense-item-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.expense-item-title {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: var(--color-forest-900);
+}
+
+.expense-item-amount {
+  font-size: 1.06rem;
+  font-weight: 700;
+  color: var(--color-forest-800);
+}
+
+.expense-item-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 0.86rem;
+  color: var(--color-text-secondary);
+}
+
+.expense-split-pill {
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-forest-100);
+  color: var(--color-forest-800);
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.expense-item-details {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: var(--color-text-primary);
+}

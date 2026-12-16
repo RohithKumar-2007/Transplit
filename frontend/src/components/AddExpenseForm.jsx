@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { createExpense } from '../utils/api';
 import {
   EXPENSE_CATEGORIES,
   getTodayDateInputValue,
@@ -13,7 +14,7 @@ import {
 import { getParticipantInitials } from '../utils/tripHelpers';
 import '../styles/modal.css';
 
-function AddExpenseForm({ trip, onClose, onExpensePrepared }) {
+function AddExpenseForm({ trip, onClose, onExpenseCreated }) {
   const tripParticipants = useMemo(
     () => (Array.isArray(trip?.participants) ? trip.participants : []),
     [trip]
@@ -36,6 +37,7 @@ function AddExpenseForm({ trip, onClose, onExpensePrepared }) {
   const [selectedParticipantIds, setSelectedParticipantIds] = useState(allParticipantIds);
   const [notes, setNotes] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
+  const [submitError, setSubmitError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const parsedAmountPaise = rupeesToPaise(amount);
@@ -101,14 +103,12 @@ function AddExpenseForm({ trip, onClose, onExpensePrepared }) {
     onClose();
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
     if (isSubmitting) {
       return;
     }
-
-    setIsSubmitting(true);
 
     const activeSelection = splitType === 'equal' ? allParticipantIds : selectedParticipantIds;
     const errors = validateExpenseForm({
@@ -125,7 +125,6 @@ function AddExpenseForm({ trip, onClose, onExpensePrepared }) {
 
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
-      setIsSubmitting(false);
       return;
     }
 
@@ -141,27 +140,36 @@ function AddExpenseForm({ trip, onClose, onExpensePrepared }) {
         participants:
           splitResult.error || 'Split calculation does not match total amount.',
       });
-      setIsSubmitting(false);
       return;
     }
 
-    const preparedExpense = {
-      tripId: trip._id,
+    const expensePayload = {
       title: title.trim(),
-      amount: Number(amount),
       amountPaise,
-      category,
-      expenseDate,
       paidBy,
       splitType,
-      participants: activeSelection,
+      category,
+      expenseDate,
       splits: splitResult.splits,
-      notes: notes.trim(),
     };
 
+    const trimmedNotes = notes.trim();
+    if (trimmedNotes) {
+      expensePayload.notes = trimmedNotes;
+    }
+
     setFieldErrors({});
-    setIsSubmitting(false);
-    onExpensePrepared(preparedExpense);
+    setSubmitError('');
+    setIsSubmitting(true);
+
+    try {
+      const savedExpense = await createExpense(trip._id, expensePayload);
+      onExpenseCreated(savedExpense);
+    } catch (err) {
+      setSubmitError(err.message || 'Unable to save expense. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const activeCount = splitType === 'equal'
@@ -199,6 +207,12 @@ function AddExpenseForm({ trip, onClose, onExpensePrepared }) {
         </div>
 
         <form className="trip-form" onSubmit={handleSubmit} noValidate>
+          {submitError && (
+            <div className="form-alert" role="alert">
+              {submitError}
+            </div>
+          )}
+
           <div className="form-field">
             <label htmlFor="expense-title" className="form-label">
               Expense Title<span className="required-mark">*</span>
@@ -511,7 +525,7 @@ function AddExpenseForm({ trip, onClose, onExpensePrepared }) {
               className="btn-primary"
               disabled={isSubmitting}
             >
-              {isSubmitting ? 'Validating...' : 'Save Expense'}
+              {isSubmitting ? 'Saving...' : 'Save Expense'}
             </button>
           </div>
         </form>
