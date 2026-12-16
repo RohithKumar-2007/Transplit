@@ -47,6 +47,48 @@ export function calculateEqualSplit(amountPaise, participantIds) {
 }
 
 /**
+ * Divide an integer paise amount equally among a validated subset of trip participants.
+ * Reuses calculateEqualSplit() so both split modes share one deterministic algorithm.
+ */
+export function calculateSubsetSplit(amountPaise, selectedParticipantIds, tripParticipantIds) {
+  if (!Number.isInteger(amountPaise) || amountPaise <= 0) {
+    throw new Error('Amount must be a positive integer in paise.');
+  }
+
+  if (!Array.isArray(tripParticipantIds) || tripParticipantIds.length === 0) {
+    throw new Error('Trip must have at least one participant.');
+  }
+
+  const validTripParticipantSet = new Set();
+  for (const id of tripParticipantIds) {
+    if (typeof id !== 'string' || id.trim().length === 0) {
+      throw new Error('Every trip participant ID must be a non-empty string.');
+    }
+    validTripParticipantSet.add(id.trim());
+  }
+
+  if (!Array.isArray(selectedParticipantIds) || selectedParticipantIds.length === 0) {
+    throw new Error('Select at least one participant for subset splitting.');
+  }
+
+  const normalizedSelectedIds = selectedParticipantIds.map((id) => {
+    if (typeof id !== 'string' || id.trim().length === 0) {
+      throw new Error('Every selected participant ID must be a non-empty string.');
+    }
+    return id.trim();
+  });
+
+  const hasInvalidMember = normalizedSelectedIds.some(
+    (id) => !validTripParticipantSet.has(id)
+  );
+  if (hasInvalidMember) {
+    throw new Error('Every selected participant must belong to the current trip.');
+  }
+
+  return calculateEqualSplit(amountPaise, normalizedSelectedIds);
+}
+
+/**
  * Format an integer paise amount as a rupee string with exactly two decimal places.
  */
 export function formatPaiseToRupees(paise) {

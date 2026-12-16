@@ -612,3 +612,9 @@
   font-weight: 700;
   color: var(--color-forest-900);
 }
+
+.split-breakdown-excluded {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+}
