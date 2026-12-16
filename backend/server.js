@@ -2,6 +2,7 @@ const path = require('path');
 const express = require('express');
 const dotenv = require('dotenv');
 const connectDB = require('./config/db');
+const expenseRoutes = require('./routes/expenseRoutes');
 const tripRoutes = require('./routes/tripRoutes');
 
 dotenv.config({ path: path.join(__dirname, '.env') });
@@ -38,6 +39,7 @@ app.get('/', (req, res) => {
 });
 
 app.use('/api/trips', tripRoutes);
+app.use('/api/trips', expenseRoutes);
 
 const startServer = async () => {
   await connectDB();
