@@ -618,3 +618,50 @@
   font-size: 0.8rem;
   color: var(--color-text-muted);
 }
+
+/* Expense Detail Modal */
+.expense-detail-body {
+  padding: 20px 24px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.expense-detail-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.expense-detail-notes {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-soft);
+  background-color: var(--color-cream-50);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.expense-detail-notes-text {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--color-text-secondary);
+  line-height: 1.5;
+}
+
+.expense-detail-member {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 560px) {
+  .expense-detail-body {
+    padding: 18px;
+  }
+
+  .expense-detail-summary {
+    grid-template-columns: 1fr;
+  }
+}

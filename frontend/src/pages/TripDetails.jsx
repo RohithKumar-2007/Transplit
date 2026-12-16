@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import AddExpenseForm from '../components/AddExpenseForm';
+import ExpenseHistory from '../components/ExpenseHistory';
 import ParticipantsManager from '../components/ParticipantsManager';
 import { fetchTripById, getTripExpenses } from '../utils/api';
-import { formatPaiseToRupees } from '../utils/splitCalculations';
 import {
   formatIndianDate,
   getParticipantInitials,
@@ -172,7 +172,6 @@ function TripDetailsContent({ tripId }) {
   }
 
   const participants = Array.isArray(trip.participants) ? trip.participants : [];
-  const participantNameById = new Map(participants.map((p) => [p._id, p.name]));
 
   const status = getTripStatus(trip.startDate, trip.endDate);
   const statusClass = `trip-status trip-status--${status.toLowerCase()}`;
@@ -322,74 +321,17 @@ function TripDetailsContent({ tripId }) {
           </div>
         )}
 
-        {expensesLoading && (
-          <div className="expenses-placeholder" role="status" aria-live="polite">
-            <div className="loading-spinner" aria-hidden="true" />
-            <p className="state-title">Loading expenses...</p>
-          </div>
-        )}
-
-        {!expensesLoading && expensesError && (
-          <div className="expenses-state-error" role="alert">
-            <p className="state-title">{expensesError}</p>
-            <button type="button" className="btn-primary" onClick={handleRetryExpenses}>
-              Retry
-            </button>
-          </div>
-        )}
-
-        {!expensesLoading && !expensesError && expenses.length === 0 && (
-          <div className="expenses-placeholder">
-            <div className="expenses-placeholder-icon" aria-hidden="true">₹</div>
-            <p className="state-title">No expenses yet. Add your first trip expense to get started.</p>
-            <button
-              type="button"
-              className="btn-primary"
-              onClick={() => {
-                setExpenseConfirmation('');
-                setIsAddingExpense(true);
-              }}
-            >
-              + Add Expense
-            </button>
-          </div>
-        )}
-
-        {!expensesLoading && !expensesError && expenses.length > 0 && (
-          <ul className="expenses-list" aria-label="Saved trip expenses">
-            {expenses.map((expense) => {
-              const payerName = participantNameById.get(expense.paidBy) || 'Trip member';
-              const shareCount = Array.isArray(expense.splits) ? expense.splits.length : 0;
-              const splitLabel = expense.splitType === 'equal' ? 'Equal Split' : 'Subset Split';
-              const sharedLabel = shareCount === 1
-                ? 'Shared by 1 participant.'
-                : `Shared by ${shareCount} participants.`;
-
-              return (
-                <li key={expense._id} className="expense-item">
-                  <div className="expense-item-main">
-                    <div className="expense-item-top">
-                      <h4 className="expense-item-title">{expense.title}</h4>
-                      <span className="expense-item-amount">
-                        ₹{formatPaiseToRupees(expense.amountPaise)}
-                      </span>
-                    </div>
-
-                    <div className="expense-item-meta">
-                      <span>{expense.category} · {formatIndianDate(expense.expenseDate)}</span>
-                      <span className="expense-split-pill">{splitLabel}</span>
-                    </div>
-
-                    <div className="expense-item-details">
-                      <span>Paid by {payerName}</span>
-                      <span>{sharedLabel}</span>
-                    </div>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
+        <ExpenseHistory
+          expenses={expenses}
+          participants={participants}
+          loading={expensesLoading}
+          error={expensesError}
+          onRetry={handleRetryExpenses}
+          onAddExpense={() => {
+            setExpenseConfirmation('');
+            setIsAddingExpense(true);
+          }}
+        />
       </section>
 
       {isManagingFriends && (

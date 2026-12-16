@@ -1,3 +1,5 @@
+import { formatLongIndianDate } from './tripHelpers.js';
+
 export const EXPENSE_CATEGORIES = [
   'Food',
   'Travel',
@@ -127,4 +129,106 @@ export function validateExpenseForm({
   }
 
   return errors;
+}
+
+/**
+ * Extract a timezone-safe UTC calendar key (YYYY-MM-DD) for grouping expenses by date.
+ */
+export function getUtcDateKey(dateValue) {
+  if (!dateValue) {
+    return 'unknown';
+  }
+  const date = new Date(dateValue);
+  if (Number.isNaN(date.getTime())) {
+    return 'unknown';
+  }
+  const year = date.getUTCFullYear();
+  const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(date.getUTCDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function getComparableDateTimestamp(dateValue) {
+  if (!dateValue) {
+    return null;
+  }
+  const date = new Date(dateValue);
+  if (Number.isNaN(date.getTime())) {
+    return null;
+  }
+  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+}
+
+/**
+ * Filter expenses by search query (title, category, payer name) and category,
+ * then return a sorted copy without mutating the original array.
+ */
+export function filterAndSortExpenses(
+  expenses,
+  { searchQuery = '', categoryFilter = 'All Categories', sortOrder = 'newest', participantNameById }
+) {
+  const list = Array.isArray(expenses) ? expenses : [];
+  const trimmedQuery = searchQuery.trim().toLowerCase();
+
+  const filtered = list.filter((expense) => {
+    if (categoryFilter !== 'All Categories' && expense.category !== categoryFilter) {
+      return false;
+    }
+
+    if (!trimmedQuery) {
+      return true;
+    }
+
+    const titleText = String(expense.title || '').toLowerCase();
+    const categoryText = String(expense.category || '').toLowerCase();
+    const payerName = participantNameById?.get(expense.paidBy) || '';
+    const payerText = payerName.toLowerCase();
+
+    return (
+      titleText.includes(trimmedQuery) ||
+      categoryText.includes(trimmedQuery) ||
+      payerText.includes(trimmedQuery)
+    );
+  });
+
+  return [...filtered].sort((a, b) => {
+    const timeA = getComparableDateTimestamp(a.expenseDate);
+    const timeB = getComparableDateTimestamp(b.expenseDate);
+
+    if (timeA === null && timeB === null) return 0;
+    if (timeA === null) return 1;
+    if (timeB === null) return -1;
+
+    if (timeA !== timeB) {
+      return sortOrder === 'oldest' ? timeA - timeB : timeB - timeA;
+    }
+
+    const createdA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+    const createdB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+    return sortOrder === 'oldest' ? createdA - createdB : createdB - createdA;
+  });
+}
+
+/**
+ * Group an already-sorted expense array by UTC calendar date while preserving order.
+ */
+export function groupExpensesByDate(sortedExpenses) {
+  const groups = new Map();
+
+  for (const expense of sortedExpenses) {
+    const dateKey = getUtcDateKey(expense.expenseDate);
+    if (!groups.has(dateKey)) {
+      groups.set(dateKey, {
+        dateKey,
+        dateLabel:
+          dateKey === 'unknown'
+            ? 'Date unavailable'
+            : formatLongIndianDate(expense.expenseDate),
+        items: [],
+      });
+    }
+    groups.get(dateKey).items.push(expense);
+  }
+
+  return Array.from(groups.values());
 }

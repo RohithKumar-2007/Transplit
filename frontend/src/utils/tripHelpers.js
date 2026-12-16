@@ -77,6 +77,27 @@ export function formatIndianDate(dateValue) {
 }
 
 /**
+ * Format an ISO date using full month names (e.g. "16 December 2026").
+ */
+export function formatLongIndianDate(dateValue) {
+  if (!dateValue) {
+    return 'Date unavailable';
+  }
+
+  const date = new Date(dateValue);
+  if (Number.isNaN(date.getTime())) {
+    return 'Date unavailable';
+  }
+
+  return new Intl.DateTimeFormat('en-IN', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(date);
+}
+
+/**
  * Derive 1-2 uppercase initials from a participant's name.
  */
 export function getParticipantInitials(name) {
