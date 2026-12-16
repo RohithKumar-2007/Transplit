@@ -1,16 +1,27 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   EXPENSE_CATEGORIES,
   getTodayDateInputValue,
   rupeesToPaise,
   validateExpenseForm,
 } from '../utils/expenseHelpers';
+import { calculateEqualSplit, formatPaiseToRupees } from '../utils/splitCalculations';
 import { getParticipantInitials } from '../utils/tripHelpers';
 import '../styles/modal.css';
 
 function AddExpenseForm({ trip, onClose, onExpensePrepared }) {
-  const tripParticipants = Array.isArray(trip?.participants) ? trip.participants : [];
-  const allParticipantIds = tripParticipants.map((p) => p._id);
+  const tripParticipants = useMemo(
+    () => (Array.isArray(trip?.participants) ? trip.participants : []),
+    [trip]
+  );
+  const allParticipantIds = useMemo(
+    () => tripParticipants.map((p) => p._id),
+    [tripParticipants]
+  );
+  const participantNameById = useMemo(
+    () => new Map(tripParticipants.map((p) => [p._id, p.name])),
+    [tripParticipants]
+  );
 
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState('');
@@ -22,6 +33,29 @@ function AddExpenseForm({ trip, onClose, onExpensePrepared }) {
   const [notes, setNotes] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const parsedAmountPaise = rupeesToPaise(amount);
+
+  const equalSplitResult = useMemo(() => {
+    if (splitType !== 'equal') {
+      return { splits: [], totalAllocatedPaise: 0, error: '' };
+    }
+    if (parsedAmountPaise === null || allParticipantIds.length === 0) {
+      return { splits: [], totalAllocatedPaise: 0, error: '' };
+    }
+
+    try {
+      const splits = calculateEqualSplit(parsedAmountPaise, allParticipantIds);
+      const totalAllocatedPaise = splits.reduce((sum, split) => sum + split.amountPaise, 0);
+      return { splits, totalAllocatedPaise, error: '' };
+    } catch (err) {
+      return {
+        splits: [],
+        totalAllocatedPaise: 0,
+        error: err.message || 'Unable to calculate equal split.',
+      };
+    }
+  }, [splitType, parsedAmountPaise, allParticipantIds]);
 
   const clearFieldError = (field) => {
     if (fieldErrors[field]) {
@@ -85,7 +119,25 @@ function AddExpenseForm({ trip, onClose, onExpensePrepared }) {
     }
 
     const amountPaise = rupeesToPaise(amount);
+
+    if (splitType === 'equal') {
+      if (
+        equalSplitResult.error ||
+        equalSplitResult.splits.length !== allParticipantIds.length ||
+        equalSplitResult.totalAllocatedPaise !== amountPaise
+      ) {
+        setFieldErrors({
+          ...errors,
+          participants:
+            equalSplitResult.error || 'Split calculation does not match total amount.',
+        });
+        setIsSubmitting(false);
+        return;
+      }
+    }
+
     const preparedExpense = {
+      tripId: trip._id,
       title: title.trim(),
       amount: Number(amount),
       amountPaise,
@@ -94,6 +146,7 @@ function AddExpenseForm({ trip, onClose, onExpensePrepared }) {
       paidBy,
       splitType,
       participants: activeSelection,
+      ...(splitType === 'equal' ? { splits: equalSplitResult.splits } : {}),
       notes: notes.trim(),
     };
 
@@ -344,6 +397,60 @@ function AddExpenseForm({ trip, onClose, onExpensePrepared }) {
 
             {fieldErrors.participants && <p className="form-error">{fieldErrors.participants}</p>}
           </div>
+
+          {splitType === 'equal' && (
+            <div className="split-breakdown" aria-label="Split Breakdown">
+              <div className="split-breakdown-header">
+                <div>
+                  <h3 className="split-breakdown-title">Split Breakdown</h3>
+                  {title.trim() && parsedAmountPaise !== null && (
+                    <p className="split-breakdown-meta">
+                      Expense: {title.trim()} · Total: ₹{formatPaiseToRupees(parsedAmountPaise)}
+                    </p>
+                  )}
+                </div>
+                {equalSplitResult.splits.length > 0 && (
+                  <span className="split-breakdown-badge">
+                    Equal ({equalSplitResult.splits.length}{' '}
+                    {equalSplitResult.splits.length === 1 ? 'friend' : 'friends'})
+                  </span>
+                )}
+              </div>
+
+              {tripParticipants.length === 0 ? (
+                <p className="split-breakdown-empty">
+                  Add friends to this trip to preview the equal split.
+                </p>
+              ) : parsedAmountPaise === null ? (
+                <p className="split-breakdown-empty">
+                  Enter a valid positive amount above to preview each friend&apos;s share.
+                </p>
+              ) : equalSplitResult.error ? (
+                <div className="form-alert" role="alert">
+                  {equalSplitResult.error}
+                </div>
+              ) : (
+                <>
+                  <ul className="split-breakdown-list">
+                    {equalSplitResult.splits.map((split) => (
+                      <li key={split.participantId} className="split-breakdown-row">
+                        <span className="split-breakdown-name">
+                          {participantNameById.get(split.participantId) || 'Participant'}
+                        </span>
+                        <span className="split-breakdown-amount">
+                          ₹{formatPaiseToRupees(split.amountPaise)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="split-breakdown-total">
+                    <span>Total allocated</span>
+                    <span>₹{formatPaiseToRupees(equalSplitResult.totalAllocatedPaise)}</span>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
 
           <div className="form-field">
             <div className="form-label-row">
