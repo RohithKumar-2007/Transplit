@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import AddExpenseForm from '../components/AddExpenseForm';
 import ParticipantsManager from '../components/ParticipantsManager';
 import { fetchTripById } from '../utils/api';
 import {
@@ -15,6 +16,8 @@ function TripDetailsContent({ tripId }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [isManagingFriends, setIsManagingFriends] = useState(false);
+  const [isAddingExpense, setIsAddingExpense] = useState(false);
+  const [expenseConfirmation, setExpenseConfirmation] = useState('');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -59,6 +62,13 @@ function TripDetailsContent({ tripId }) {
       prevTrip && prevTrip._id === updatedTripId
         ? { ...prevTrip, participants: updatedParticipants }
         : prevTrip
+    );
+  };
+
+  const handleExpensePrepared = (preparedExpense) => {
+    setIsAddingExpense(false);
+    setExpenseConfirmation(
+      `Expense "${preparedExpense.title}" (₹${preparedExpense.amount.toFixed(2)} / ${preparedExpense.amountPaise} paise) validated and ready.`
     );
   };
 
@@ -226,9 +236,36 @@ function TripDetailsContent({ tripId }) {
       {/* Trip Expenses Placeholder Section */}
       <section className="details-section" aria-labelledby="trip-expenses-heading">
         <div className="details-section-header">
-          <h3 id="trip-expenses-heading" className="section-title">Trip Expenses</h3>
-          <span className="details-count-badge">₹ INR</span>
+          <div className="details-section-title-group">
+            <h3 id="trip-expenses-heading" className="section-title">Trip Expenses</h3>
+            <span className="details-count-badge">₹ INR</span>
+          </div>
+
+          <button
+            type="button"
+            className="btn-primary btn-create-trip"
+            onClick={() => {
+              setExpenseConfirmation('');
+              setIsAddingExpense(true);
+            }}
+          >
+            + Add Expense
+          </button>
         </div>
+
+        {expenseConfirmation && (
+          <div className="success-banner" role="status" aria-live="polite">
+            <span>{expenseConfirmation}</span>
+            <button
+              type="button"
+              className="success-banner-close"
+              onClick={() => setExpenseConfirmation('')}
+              aria-label="Dismiss expense notification"
+            >
+              ×
+            </button>
+          </div>
+        )}
 
         <div className="expenses-placeholder">
           <div className="expenses-placeholder-icon" aria-hidden="true">₹</div>
@@ -245,6 +282,15 @@ function TripDetailsContent({ tripId }) {
           trip={trip}
           onClose={() => setIsManagingFriends(false)}
           onParticipantsUpdated={handleParticipantsUpdated}
+        />
+      )}
+
+      {isAddingExpense && (
+        <AddExpenseForm
+          key={trip._id}
+          trip={trip}
+          onClose={() => setIsAddingExpense(false)}
+          onExpensePrepared={handleExpensePrepared}
         />
       )}
     </div>
