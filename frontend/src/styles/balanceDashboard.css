@@ -1,0 +1,348 @@
+.balance-dashboard {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+/* Trip Summary Cards */
+.balance-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.balance-summary-card {
+  padding: 16px 18px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-soft);
+  background-color: var(--color-cream-50);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.balance-summary-card:hover {
+  border-color: var(--color-border);
+  box-shadow: var(--shadow-sm);
+}
+
+.balance-summary-card--highlight {
+  background-color: var(--color-forest-50);
+  border-color: var(--color-forest-100);
+}
+
+.balance-summary-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.balance-summary-value {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--color-forest-900);
+  letter-spacing: -0.01em;
+}
+
+/* Subsections inside Balance Dashboard */
+.balance-subsection {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.balance-subsection-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.balance-subsection-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--color-forest-900);
+}
+
+/* Individual Participant Balance Cards */
+.balance-participants-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.balance-participant-card {
+  padding: 16px 18px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-cream-50);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.balance-participant-card:hover {
+  border-color: var(--color-forest-700);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.balance-participant-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.balance-participant-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.balance-status-badge {
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 0.76rem;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.balance-status--gets-back {
+  background-color: var(--color-status-active-bg);
+  color: var(--color-status-active-text);
+}
+
+.balance-status--owes {
+  background-color: #fdf2f0;
+  color: #9c2f27;
+}
+
+.balance-status--settled {
+  background-color: var(--color-status-done-bg);
+  color: var(--color-status-done-text);
+}
+
+.balance-participant-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border-soft);
+}
+
+.balance-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.balance-metric-label {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+
+.balance-metric-value {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.balance-metric-value--positive {
+  color: var(--color-status-active-text);
+  font-weight: 700;
+}
+
+.balance-metric-value--negative {
+  color: #9c2f27;
+  font-weight: 700;
+}
+
+.balance-metric-value--settled {
+  color: var(--color-text-secondary);
+  font-weight: 700;
+}
+
+/* Settlement Summary Bar */
+.settlement-summary-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-soft);
+  background-color: var(--color-forest-50);
+}
+
+.settlement-summary-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.settlement-summary-label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.settlement-summary-value {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--color-forest-900);
+}
+
+/* Suggested Settlements */
+.settlement-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.settlement-row {
+  padding: 14px 18px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-cream-50);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.settlement-row:hover {
+  border-color: var(--color-forest-700);
+  background-color: var(--color-surface);
+}
+
+.settlement-transfer-text {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.94rem;
+  color: var(--color-text-primary);
+}
+
+.settlement-payer {
+  font-weight: 700;
+  color: #9c2f27;
+}
+
+.settlement-verb {
+  font-size: 0.85rem;
+  color: var(--color-text-secondary);
+}
+
+.settlement-receiver {
+  font-weight: 700;
+  color: var(--color-forest-900);
+}
+
+.settlement-amount {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--color-forest-800);
+  flex-shrink: 0;
+}
+
+/* Settled, Loading, Empty & Error States */
+.balance-settled-banner {
+  padding: 18px 20px;
+  border-radius: var(--radius-md);
+  border: 1px solid #c9decb;
+  background-color: var(--color-forest-50);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.balance-settled-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-forest-800);
+  color: var(--color-cream-50);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.balance-settled-text {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--color-forest-900);
+}
+
+.balance-empty-state {
+  padding: 28px 20px;
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--color-border);
+  background-color: var(--color-cream-50);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+}
+
+.balance-error-state {
+  padding: 24px 20px;
+  border-radius: var(--radius-md);
+  border: 1px solid #e4c8c4;
+  background-color: #fdf6f5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+}
+
+.balance-error-state .state-title {
+  color: #7d2f27;
+}
+
+@media (max-width: 960px) {
+  .balance-summary-grid,
+  .settlement-summary-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .balance-participants-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .balance-summary-grid,
+  .settlement-summary-bar {
+    grid-template-columns: 1fr;
+  }
+
+  .balance-participant-metrics {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .settlement-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

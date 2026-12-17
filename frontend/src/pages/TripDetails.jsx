@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import AddExpenseForm from '../components/AddExpenseForm';
+import BalanceDashboard from '../components/BalanceDashboard';
 import ExpenseHistory from '../components/ExpenseHistory';
 import ParticipantsManager from '../components/ParticipantsManager';
 import { fetchTripById, getTripExpenses } from '../utils/api';
@@ -283,6 +284,26 @@ function TripDetailsContent({ tripId }) {
             ))}
           </div>
         )}
+      </section>
+
+      {/* Balance Dashboard Section */}
+      <section className="details-section" aria-labelledby="trip-balances-heading">
+        <div className="details-section-header">
+          <div className="details-section-title-group">
+            <h3 id="trip-balances-heading" className="section-title">Balance Dashboard</h3>
+            {!expensesLoading && !expensesError && expenses.length > 0 && (
+              <span className="details-count-badge">{expenseCountLabel}</span>
+            )}
+          </div>
+        </div>
+
+        <BalanceDashboard
+          tripId={trip._id}
+          participants={participants}
+          expenses={expenses}
+          loading={expensesLoading}
+          error={expensesError}
+        />
       </section>
 
       {/* Trip Expenses Section */}
