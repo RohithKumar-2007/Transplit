@@ -1,3 +1,5 @@
+import { validatePaise } from './currencyUtils.js';
+
 /**
  * Normalize a participant or trip ID (string or MongoDB ObjectId-like value) into a trimmed string.
  */
@@ -85,17 +87,19 @@ function verifyFieldSumMatchesExpenses(entries, amountField, expectedTotalPaise,
     throw new Error(`${label} totals must be an array.`);
   }
 
-  if (!Number.isSafeInteger(expectedTotalPaise) || expectedTotalPaise < 0) {
-    throw new Error('Expected total must be a non-negative safe integer in paise.');
-  }
+  validatePaise(expectedTotalPaise, { allowZero: true, label: 'Expected total' });
 
   let combinedPaise = 0;
   for (const entry of entries) {
-    if (!entry || !Number.isSafeInteger(entry[amountField]) || entry[amountField] < 0) {
+    if (!entry) {
       throw new Error(
         `Every participant ${label.toLowerCase()} total must be a non-negative safe integer in paise.`
       );
     }
+    validatePaise(entry[amountField], {
+      allowZero: true,
+      label: `Participant ${label.toLowerCase()} total`,
+    });
 
     const nextCombined = combinedPaise + entry[amountField];
     if (!Number.isSafeInteger(nextCombined)) {
@@ -149,9 +153,7 @@ export function calculateTotalPaid(participants, expenses, tripId = null) {
     const expenseLabel = expense.title ? `"${expense.title}"` : 'Untitled expense';
     resolvedTripId = resolveExpenseTripId(expense, resolvedTripId, expenseLabel);
 
-    if (!Number.isSafeInteger(expense.amountPaise) || expense.amountPaise <= 0) {
-      throw new Error('Every expense amount must be a positive safe integer in paise.');
-    }
+    validatePaise(expense.amountPaise, { allowZero: false, label: 'Expense amount' });
 
     const payerId = normalizeId(expense.paidBy, 'Expense paidBy ID');
     const payerEntry = totalsById.get(payerId);
@@ -219,11 +221,10 @@ function validateExpenseSplits(expense, sharesById, expenseLabel) {
       );
     }
 
-    if (!Number.isSafeInteger(split.amountPaise) || split.amountPaise < 0) {
-      throw new Error(
-        `Split amount for participant ${participantEntry.name} in ${expenseLabel} must be a non-negative safe integer in paise.`
-      );
-    }
+    validatePaise(split.amountPaise, {
+      allowZero: true,
+      label: `Split amount for participant ${participantEntry.name} in ${expenseLabel}`,
+    });
 
     const nextExpenseSplitSum = expenseSplitSum + split.amountPaise;
     if (!Number.isSafeInteger(nextExpenseSplitSum)) {
@@ -273,9 +274,10 @@ export function calculateTotalShares(participants, expenses, tripId = null) {
     const expenseLabel = expense.title ? `"${expense.title}"` : 'Untitled expense';
     resolvedTripId = resolveExpenseTripId(expense, resolvedTripId, expenseLabel);
 
-    if (!Number.isSafeInteger(expense.amountPaise) || expense.amountPaise <= 0) {
-      throw new Error(`Expense amount in ${expenseLabel} must be a positive safe integer in paise.`);
-    }
+    validatePaise(expense.amountPaise, {
+      allowZero: false,
+      label: `Expense amount in ${expenseLabel}`,
+    });
 
     const validatedSplits = validateExpenseSplits(expense, sharesById, expenseLabel);
 
@@ -469,9 +471,7 @@ export function verifySettlementsResult(netBalances, settlements) {
       throw new Error('Settlement instruction references an unknown participant ID.');
     }
 
-    if (!Number.isSafeInteger(transfer.amountPaise) || transfer.amountPaise <= 0) {
-      throw new Error('Settlement amount must be a positive safe integer in paise.');
-    }
+    validatePaise(transfer.amountPaise, { allowZero: false, label: 'Settlement amount' });
 
     const nextFromBalance = remainingById.get(fromId) + transfer.amountPaise;
     const nextToBalance = remainingById.get(toId) - transfer.amountPaise;

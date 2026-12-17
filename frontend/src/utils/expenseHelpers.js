@@ -1,4 +1,7 @@
+import { rupeesToPaise } from './currencyUtils.js';
 import { formatLongIndianDate } from './tripHelpers.js';
+
+export { rupeesToPaise };
 
 export const EXPENSE_CATEGORIES = [
   'Food',
@@ -10,27 +13,6 @@ export const EXPENSE_CATEGORIES = [
 ];
 
 export const SPLIT_TYPES = ['equal', 'subset'];
-
-/**
- * Convert a rupee string/number (up to 2 decimal places) to exact integer paise
- * without floating-point rounding errors. Returns null if invalid or <= 0.
- */
-export function rupeesToPaise(value) {
-  const raw = String(value ?? '').trim();
-  if (!/^\d+(\.\d{1,2})?$/.test(raw)) {
-    return null;
-  }
-
-  const [rupeesPart, paisePart = ''] = raw.split('.');
-  const paddedPaise = paisePart.padEnd(2, '0');
-  const paise = Number(rupeesPart) * 100 + Number(paddedPaise);
-
-  if (!Number.isSafeInteger(paise) || paise <= 0) {
-    return null;
-  }
-
-  return paise;
-}
 
 /**
  * Get today's local calendar date formatted as YYYY-MM-DD for date inputs.
@@ -92,9 +74,9 @@ export function validateExpenseForm({
   } else if (Number(rawAmount) <= 0) {
     errors.amount = 'Amount must be greater than zero.';
   } else if (!/^\d+(\.\d{1,2})?$/.test(rawAmount)) {
-    errors.amount = 'Amount can have at most two decimal places.';
+    errors.amount = 'Enter a valid amount with up to two decimal places.';
   } else if (rupeesToPaise(rawAmount) === null) {
-    errors.amount = 'Enter a valid positive amount.';
+    errors.amount = 'Enter a valid positive amount within supported limits.';
   }
 
   if (!EXPENSE_CATEGORIES.includes(category)) {

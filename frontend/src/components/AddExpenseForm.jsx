@@ -1,15 +1,14 @@
 import { useMemo, useState } from 'react';
 import { createExpense } from '../utils/api';
+import { formatCurrency, rupeesToPaise } from '../utils/currencyUtils';
 import {
   EXPENSE_CATEGORIES,
   getTodayDateInputValue,
-  rupeesToPaise,
   validateExpenseForm,
 } from '../utils/expenseHelpers';
 import {
   calculateEqualSplit,
   calculateSubsetSplit,
-  formatPaiseToRupees,
 } from '../utils/splitCalculations';
 import { getParticipantInitials } from '../utils/tripHelpers';
 import '../styles/modal.css';
@@ -431,7 +430,7 @@ function AddExpenseForm({ trip, onClose, onExpenseCreated }) {
                 <h3 className="split-breakdown-title">Split Breakdown</h3>
                 {title.trim() && parsedAmountPaise !== null && (
                   <p className="split-breakdown-meta">
-                    Expense: {title.trim()} · Total: ₹{formatPaiseToRupees(parsedAmountPaise)}
+                    Expense: {title.trim()} · Total: {formatCurrency(parsedAmountPaise)}
                   </p>
                 )}
               </div>
@@ -474,7 +473,7 @@ function AddExpenseForm({ trip, onClose, onExpenseCreated }) {
                         {participantNameById.get(split.participantId) || 'Participant'}
                       </span>
                       <span className="split-breakdown-amount">
-                        ₹{formatPaiseToRupees(split.amountPaise)}
+                        {formatCurrency(split.amountPaise)}
                       </span>
                     </li>
                   ))}
@@ -486,7 +485,7 @@ function AddExpenseForm({ trip, onClose, onExpenseCreated }) {
                 )}
                 <div className="split-breakdown-total">
                   <span>Total allocated</span>
-                  <span>₹{formatPaiseToRupees(splitResult.totalAllocatedPaise)}</span>
+                  <span>{formatCurrency(splitResult.totalAllocatedPaise)}</span>
                 </div>
               </>
             )}

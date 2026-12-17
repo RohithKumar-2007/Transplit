@@ -1,12 +1,12 @@
+import { validatePaise } from './currencyUtils.js';
+
 /**
  * Divide an integer paise amount equally among unique participants.
  * Distributes any remainder paise (1 paisa each) to the first participants in order
  * so the sum of shares always equals amountPaise exactly.
  */
 export function calculateEqualSplit(amountPaise, participantIds) {
-  if (!Number.isInteger(amountPaise) || amountPaise <= 0) {
-    throw new Error('Amount must be a positive integer in paise.');
-  }
+  validatePaise(amountPaise, { allowZero: false, label: 'Amount' });
 
   if (!Array.isArray(participantIds) || participantIds.length === 0) {
     throw new Error('At least one participant is required for equal splitting.');
@@ -35,7 +35,7 @@ export function calculateEqualSplit(amountPaise, participantIds) {
   }));
 
   const allValidShares = splits.every(
-    (split) => Number.isInteger(split.amountPaise) && split.amountPaise >= 0
+    (split) => Number.isSafeInteger(split.amountPaise) && split.amountPaise >= 0
   );
   const sumOfShares = splits.reduce((sum, split) => sum + split.amountPaise, 0);
 
@@ -51,9 +51,7 @@ export function calculateEqualSplit(amountPaise, participantIds) {
  * Reuses calculateEqualSplit() so both split modes share one deterministic algorithm.
  */
 export function calculateSubsetSplit(amountPaise, selectedParticipantIds, tripParticipantIds) {
-  if (!Number.isInteger(amountPaise) || amountPaise <= 0) {
-    throw new Error('Amount must be a positive integer in paise.');
-  }
+  validatePaise(amountPaise, { allowZero: false, label: 'Amount' });
 
   if (!Array.isArray(tripParticipantIds) || tripParticipantIds.length === 0) {
     throw new Error('Trip must have at least one participant.');
@@ -89,13 +87,15 @@ export function calculateSubsetSplit(amountPaise, selectedParticipantIds, tripPa
 }
 
 /**
- * Format an integer paise amount as a rupee string with exactly two decimal places.
+ * Format an integer paise amount as a plain 2-decimal rupee string (kept for compatibility).
  */
 export function formatPaiseToRupees(paise) {
-  if (!Number.isInteger(paise) || paise < 0) {
+  try {
+    validatePaise(paise, { allowZero: true, label: 'Amount' });
+    const rupees = Math.floor(paise / 100);
+    const remainingPaise = paise % 100;
+    return `${rupees}.${String(remainingPaise).padStart(2, '0')}`;
+  } catch {
     return '0.00';
   }
-  const rupees = Math.floor(paise / 100);
-  const remainingPaise = paise % 100;
-  return `${rupees}.${String(remainingPaise).padStart(2, '0')}`;
 }

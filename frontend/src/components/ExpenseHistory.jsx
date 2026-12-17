@@ -4,7 +4,7 @@ import {
   filterAndSortExpenses,
   groupExpensesByDate,
 } from '../utils/expenseHelpers';
-import { formatPaiseToRupees } from '../utils/splitCalculations';
+import { formatCurrency } from '../utils/currencyUtils';
 import { formatLongIndianDate, getParticipantInitials } from '../utils/tripHelpers';
 import '../styles/expenseHistory.css';
 import '../styles/modal.css';
@@ -108,7 +108,7 @@ function ExpenseDetailModal({ expense, participantNameById, onClose }) {
           <div className="expense-detail-summary">
             <div className="overview-stat">
               <span className="overview-stat-label">Total</span>
-              <span className="overview-stat-value">₹{formatPaiseToRupees(expense.amountPaise)}</span>
+              <span className="overview-stat-value">{formatCurrency(expense.amountPaise)}</span>
             </div>
             <div className="overview-stat">
               <span className="overview-stat-label">Paid by</span>
@@ -149,7 +149,7 @@ function ExpenseDetailModal({ expense, participantNameById, onClose }) {
                       <span className="split-breakdown-name">{memberName}</span>
                     </span>
                     <span className="split-breakdown-amount">
-                      ₹{formatPaiseToRupees(split.amountPaise)}
+                      {formatCurrency(split.amountPaise)}
                     </span>
                   </li>
                 );
@@ -158,7 +158,7 @@ function ExpenseDetailModal({ expense, participantNameById, onClose }) {
 
             <div className="split-breakdown-total">
               <span>Total allocated</span>
-              <span>₹{formatPaiseToRupees(totalAllocatedPaise)}</span>
+              <span>{formatCurrency(totalAllocatedPaise)}</span>
             </div>
 
             {!totalsMatch && (
@@ -362,7 +362,7 @@ function ExpenseHistory({
                         <div className="expense-card-top">
                           <span className="expense-card-title">{expense.title}</span>
                           <span className="expense-card-amount">
-                            ₹{formatPaiseToRupees(expense.amountPaise)}
+                            {formatCurrency(expense.amountPaise)}
                           </span>
                         </div>
 
