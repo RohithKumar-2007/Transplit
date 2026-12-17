@@ -411,3 +411,248 @@ export function calculateNetBalances(participants, expenses, tripId = null) {
 
   return netBalances;
 }
+
+/**
+ * Compare two balance entries for descending amount sorting with deterministic tie-breaking.
+ */
+function compareOutstandingDescending(a, b) {
+  if (b.remainingPaise !== a.remainingPaise) {
+    return b.remainingPaise > a.remainingPaise ? 1 : -1;
+  }
+  const nameCompare = a.name.localeCompare(b.name);
+  if (nameCompare !== 0) {
+    return nameCompare;
+  }
+  return a.participantId.localeCompare(b.participantId);
+}
+
+/**
+ * Verify that applying the generated settlement instructions brings every
+ * participant's outstanding balance to zero with equal outgoing and incoming totals.
+ */
+export function verifySettlementsResult(netBalances, settlements) {
+  if (!Array.isArray(netBalances) || !Array.isArray(settlements)) {
+    throw new Error('Net balances and settlements must be arrays.');
+  }
+
+  const remainingById = new Map();
+  for (const entry of netBalances) {
+    if (!entry || typeof entry !== 'object') {
+      throw new Error('Every net balance entry must be a valid object.');
+    }
+    const id = normalizeId(entry.participantId, 'Participant ID');
+    if (remainingById.has(id)) {
+      throw new Error(`Duplicate participant ID detected: ${id}.`);
+    }
+    if (!Number.isSafeInteger(entry.netBalancePaise)) {
+      throw new Error(`Net balance for participant ${id} must be a safe integer in paise.`);
+    }
+    remainingById.set(id, entry.netBalancePaise);
+  }
+
+  let totalOutgoingPaise = 0;
+  let totalIncomingPaise = 0;
+
+  for (const transfer of settlements) {
+    if (!transfer || typeof transfer !== 'object') {
+      throw new Error('Every settlement instruction must be a valid object.');
+    }
+
+    const fromId = normalizeId(transfer.fromParticipantId, 'From participant ID');
+    const toId = normalizeId(transfer.toParticipantId, 'To participant ID');
+
+    if (fromId === toId) {
+      throw new Error('Settlement instruction cannot transfer money to the same participant.');
+    }
+
+    if (!remainingById.has(fromId) || !remainingById.has(toId)) {
+      throw new Error('Settlement instruction references an unknown participant ID.');
+    }
+
+    if (!Number.isSafeInteger(transfer.amountPaise) || transfer.amountPaise <= 0) {
+      throw new Error('Settlement amount must be a positive safe integer in paise.');
+    }
+
+    const nextFromBalance = remainingById.get(fromId) + transfer.amountPaise;
+    const nextToBalance = remainingById.get(toId) - transfer.amountPaise;
+    const nextOutgoing = totalOutgoingPaise + transfer.amountPaise;
+    const nextIncoming = totalIncomingPaise + transfer.amountPaise;
+
+    if (
+      !Number.isSafeInteger(nextFromBalance) ||
+      !Number.isSafeInteger(nextToBalance) ||
+      !Number.isSafeInteger(nextOutgoing) ||
+      !Number.isSafeInteger(nextIncoming)
+    ) {
+      throw new Error('Settlement verification exceeds safe integer limits.');
+    }
+
+    remainingById.set(fromId, nextFromBalance);
+    remainingById.set(toId, nextToBalance);
+    totalOutgoingPaise = nextOutgoing;
+    totalIncomingPaise = nextIncoming;
+  }
+
+  if (totalOutgoingPaise !== totalIncomingPaise) {
+    throw new Error('Settlement totals mismatch between outgoing and incoming transfers.');
+  }
+
+  for (const [id, finalBalance] of remainingById.entries()) {
+    if (finalBalance !== 0) {
+      throw new Error(
+        `Settlement verification failed: participant ${id} still has remaining balance ${finalBalance} paise.`
+      );
+    }
+  }
+
+  return { totalOutgoingPaise, totalIncomingPaise };
+}
+
+/**
+ * Convert participant net balances into practical repayment instructions
+ * using a greedy two-pointer algorithm over sorted creditors and debtors.
+ * All amounts remain exact integer paise; input array is never mutated.
+ */
+export function calculateSettlements(netBalances) {
+  if (!Array.isArray(netBalances)) {
+    throw new Error('Net balances must be an array.');
+  }
+
+  if (netBalances.length === 0) {
+    return [];
+  }
+
+  const seenParticipantIds = new Set();
+  const creditors = [];
+  const debtors = [];
+  let sumOfNetBalances = 0;
+  let totalCreditorPaise = 0;
+  let totalDebtorPaise = 0;
+
+  for (const entry of netBalances) {
+    if (!entry || typeof entry !== 'object') {
+      throw new Error('Every net balance entry must be a valid object.');
+    }
+
+    const participantId = normalizeId(entry.participantId, 'Participant ID');
+    if (seenParticipantIds.has(participantId)) {
+      throw new Error(`Duplicate participant ID detected: ${participantId}.`);
+    }
+    seenParticipantIds.add(participantId);
+
+    const name = typeof entry.name === 'string' ? entry.name.trim() : '';
+    if (!name) {
+      throw new Error(`Participant ${participantId} must have a non-empty name.`);
+    }
+
+    if (!Number.isSafeInteger(entry.netBalancePaise)) {
+      throw new Error(`Net balance for ${name} must be a safe integer in paise.`);
+    }
+
+    const nextSum = sumOfNetBalances + entry.netBalancePaise;
+    if (!Number.isSafeInteger(nextSum)) {
+      throw new Error('Net balance sum exceeds safe integer limits.');
+    }
+    sumOfNetBalances = nextSum;
+
+    if (entry.netBalancePaise > 0) {
+      const nextCreditorTotal = totalCreditorPaise + entry.netBalancePaise;
+      if (!Number.isSafeInteger(nextCreditorTotal)) {
+        throw new Error('Total creditor balance exceeds safe integer limits.');
+      }
+      totalCreditorPaise = nextCreditorTotal;
+      creditors.push({
+        participantId,
+        name,
+        remainingPaise: entry.netBalancePaise,
+      });
+    } else if (entry.netBalancePaise < 0) {
+      const debtPaise = -entry.netBalancePaise;
+      const nextDebtorTotal = totalDebtorPaise + debtPaise;
+      if (!Number.isSafeInteger(debtPaise) || !Number.isSafeInteger(nextDebtorTotal)) {
+        throw new Error('Total debtor balance exceeds safe integer limits.');
+      }
+      totalDebtorPaise = nextDebtorTotal;
+      debtors.push({
+        participantId,
+        name,
+        remainingPaise: debtPaise,
+      });
+    }
+  }
+
+  if (sumOfNetBalances !== 0) {
+    throw new Error(
+      `Cannot calculate settlements: net balances sum to ${sumOfNetBalances} paise instead of 0.`
+    );
+  }
+
+  if (totalDebtorPaise !== totalCreditorPaise) {
+    throw new Error(
+      `Total debtor balance (${totalDebtorPaise} paise) does not equal total creditor balance (${totalCreditorPaise} paise).`
+    );
+  }
+
+  if (creditors.length === 0 || debtors.length === 0) {
+    return [];
+  }
+
+  // Sort copied creditor and debtor lists descending by remaining amount
+  // so larger balances are matched deterministically first.
+  const sortedCreditors = [...creditors].sort(compareOutstandingDescending);
+  const sortedDebtors = [...debtors].sort(compareOutstandingDescending);
+
+  const settlements = [];
+  let debtorPointer = 0;
+  let creditorPointer = 0;
+
+  // Greedy two-pointer matching: transfer min(debt, credit) until each pointer reaches 0.
+  while (debtorPointer < sortedDebtors.length && creditorPointer < sortedCreditors.length) {
+    const currentDebtor = sortedDebtors[debtorPointer];
+    const currentCreditor = sortedCreditors[creditorPointer];
+
+    const transferPaise = Math.min(
+      currentDebtor.remainingPaise,
+      currentCreditor.remainingPaise
+    );
+
+    if (!Number.isSafeInteger(transferPaise) || transferPaise <= 0) {
+      throw new Error('Invalid non-positive settlement transfer encountered.');
+    }
+
+    settlements.push({
+      fromParticipantId: currentDebtor.participantId,
+      fromName: currentDebtor.name,
+      toParticipantId: currentCreditor.participantId,
+      toName: currentCreditor.name,
+      amountPaise: transferPaise,
+    });
+
+    currentDebtor.remainingPaise -= transferPaise;
+    currentCreditor.remainingPaise -= transferPaise;
+
+    if (currentDebtor.remainingPaise === 0) {
+      debtorPointer += 1;
+    }
+
+    if (currentCreditor.remainingPaise === 0) {
+      creditorPointer += 1;
+    }
+  }
+
+  const allDebtorsSettled = sortedDebtors.every((debtor) => debtor.remainingPaise === 0);
+  const allCreditorsSettled = sortedCreditors.every((creditor) => creditor.remainingPaise === 0);
+  if (!allDebtorsSettled || !allCreditorsSettled) {
+    throw new Error('Settlement consistency check failed: unsettled balances remain.');
+  }
+
+  const { totalOutgoingPaise, totalIncomingPaise } = verifySettlementsResult(
+    netBalances,
+    settlements
+  );
+  if (totalOutgoingPaise !== totalDebtorPaise || totalIncomingPaise !== totalCreditorPaise) {
+    throw new Error('Settlement totals do not match total debtor and creditor balances.');
+  }
+
+  return settlements;
+}
