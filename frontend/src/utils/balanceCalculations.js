@@ -298,3 +298,116 @@ export function calculateTotalShares(participants, expenses, tripId = null) {
 
   return sharesList;
 }
+
+/**
+ * Determine the settlement status label from an exact integer net balance in paise.
+ */
+function getParticipantBalanceStatus(netBalancePaise) {
+  if (netBalancePaise > 0) {
+    return 'gets_back';
+  }
+  if (netBalancePaise < 0) {
+    return 'owes';
+  }
+  return 'settled';
+}
+
+/**
+ * Verify zero-sum and paid-equals-shares invariants across all participant net balances.
+ */
+export function verifyNetBalancesConsistency(netBalances) {
+  if (!Array.isArray(netBalances)) {
+    throw new Error('Net balances must be an array.');
+  }
+
+  let sumOfTotalPaid = 0;
+  let sumOfTotalShares = 0;
+  let sumOfNetBalances = 0;
+
+  for (const entry of netBalances) {
+    if (
+      !entry ||
+      !Number.isSafeInteger(entry.totalPaidPaise) ||
+      !Number.isSafeInteger(entry.totalSharePaise) ||
+      !Number.isSafeInteger(entry.netBalancePaise)
+    ) {
+      throw new Error('Every participant balance entry must contain safe integer paise values.');
+    }
+
+    const nextPaid = sumOfTotalPaid + entry.totalPaidPaise;
+    const nextShares = sumOfTotalShares + entry.totalSharePaise;
+    const nextNet = sumOfNetBalances + entry.netBalancePaise;
+
+    if (
+      !Number.isSafeInteger(nextPaid) ||
+      !Number.isSafeInteger(nextShares) ||
+      !Number.isSafeInteger(nextNet)
+    ) {
+      throw new Error('Combined net balance totals exceed safe integer limits.');
+    }
+
+    sumOfTotalPaid = nextPaid;
+    sumOfTotalShares = nextShares;
+    sumOfNetBalances = nextNet;
+  }
+
+  if (sumOfTotalPaid !== sumOfTotalShares) {
+    throw new Error(
+      `Net balance consistency error: total paid (${sumOfTotalPaid} paise) does not equal total shares (${sumOfTotalShares} paise).`
+    );
+  }
+
+  if (sumOfNetBalances !== 0) {
+    throw new Error(
+      `Net balance consistency error: sum of net balances is ${sumOfNetBalances} paise, expected 0.`
+    );
+  }
+
+  return { sumOfTotalPaid, sumOfTotalShares, sumOfNetBalances };
+}
+
+/**
+ * Calculate each participant's final net balance (totalPaidPaise - totalSharePaise)
+ * and status ("gets_back", "owes", or "settled") by reusing Task 22 and Task 23 utilities.
+ */
+export function calculateNetBalances(participants, expenses, tripId = null) {
+  const paidTotals = calculateTotalPaid(participants, expenses, tripId);
+  const shareTotals = calculateTotalShares(participants, expenses, tripId);
+
+  if (paidTotals.length !== shareTotals.length) {
+    throw new Error('Participant mismatch between total paid and total share calculations.');
+  }
+
+  const sharesByParticipantId = new Map(
+    shareTotals.map((entry) => [entry.participantId, entry])
+  );
+
+  const netBalances = paidTotals.map((paidEntry) => {
+    const shareEntry = sharesByParticipantId.get(paidEntry.participantId);
+    if (!shareEntry) {
+      throw new Error(
+        `Missing share calculation entry for participant ${paidEntry.name} (${paidEntry.participantId}).`
+      );
+    }
+
+    const netBalancePaise = paidEntry.totalPaidPaise - shareEntry.totalSharePaise;
+    if (!Number.isSafeInteger(netBalancePaise)) {
+      throw new Error(
+        `Calculated net balance for ${paidEntry.name} exceeds safe integer limits.`
+      );
+    }
+
+    return {
+      participantId: paidEntry.participantId,
+      name: paidEntry.name,
+      totalPaidPaise: paidEntry.totalPaidPaise,
+      totalSharePaise: shareEntry.totalSharePaise,
+      netBalancePaise,
+      status: getParticipantBalanceStatus(netBalancePaise),
+    };
+  });
+
+  verifyNetBalancesConsistency(netBalances);
+
+  return netBalances;
+}
