@@ -6,6 +6,7 @@ import {
 } from '../utils/expenseHelpers';
 import { formatPaiseToRupees } from '../utils/splitCalculations';
 import { formatLongIndianDate, getParticipantInitials } from '../utils/tripHelpers';
+import '../styles/expenseHistory.css';
 import '../styles/modal.css';
 
 function CategoryIcon({ category }) {
