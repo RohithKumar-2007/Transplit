@@ -1,0 +1,301 @@
+/* Itemized Restaurant Bill Form */
+.modal-card--itemized {
+  max-width: 680px;
+}
+
+.itemized-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.btn-add-item {
+  padding: 7px 13px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-forest-800);
+  background-color: var(--color-forest-50);
+  color: var(--color-forest-900);
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.btn-add-item:hover {
+  background-color: var(--color-forest-100);
+}
+
+.itemized-items-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.itemized-item-card {
+  padding: 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-cream-50);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.itemized-item-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.itemized-item-badge {
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-forest-100);
+  color: var(--color-forest-900);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.itemized-item-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 0.9fr);
+  gap: 10px;
+}
+
+.itemized-participants-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.btn-select-all-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-forest-800);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.btn-select-all-link:hover {
+  color: var(--color-forest-900);
+}
+
+.itemized-item-preview {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-soft);
+  background-color: var(--color-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.itemized-preview-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 0.84rem;
+  color: var(--color-text-secondary);
+}
+
+.itemized-preview-total {
+  font-weight: 700;
+  color: var(--color-forest-900);
+}
+
+.itemized-preview-shares {
+  font-size: 0.78rem;
+  color: var(--color-forest-800);
+  font-weight: 600;
+}
+
+.itemized-summary-totals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.itemized-summary-stat {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-soft);
+  background-color: var(--color-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.itemized-summary-label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.itemized-summary-value {
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--color-forest-900);
+}
+
+/* Expandable Itemized Details in Expense History & Modal */
+.expense-timeline-item-wrap {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-cream-50);
+  overflow: hidden;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.expense-timeline-item-wrap:hover {
+  border-color: var(--color-forest-700);
+  box-shadow: var(--shadow-sm);
+}
+
+.expense-timeline-item-wrap .expense-timeline-card {
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.itemized-expand-bar {
+  padding: 8px 18px;
+  border-top: 1px solid var(--color-border-soft);
+  background-color: var(--color-surface);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.itemized-expand-meta {
+  font-size: 0.8rem;
+  color: var(--color-text-secondary);
+}
+
+.btn-expand-items {
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-forest-50);
+  color: var(--color-forest-900);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-expand-items:hover {
+  background-color: var(--color-forest-100);
+}
+
+.itemized-inline-panel {
+  padding: 12px 18px 16px;
+  border-top: 1px solid var(--color-border-soft);
+  background-color: var(--color-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.itemized-detail-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.itemized-detail-row {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-soft);
+  background-color: var(--color-cream-50);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.itemized-detail-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.itemized-detail-name {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--color-forest-900);
+}
+
+.itemized-detail-total {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--color-forest-800);
+}
+
+.itemized-detail-pricing {
+  font-size: 0.8rem;
+  color: var(--color-text-secondary);
+}
+
+.itemized-detail-consumers {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-forest-800);
+}
+
+/* TripDetails Header Actions */
+.details-header-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.btn-outline-forest {
+  padding: 10px 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-forest-800);
+  background-color: var(--color-forest-50);
+  color: var(--color-forest-900);
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.btn-outline-forest:hover {
+  background-color: var(--color-forest-100);
+}
+
+@media (max-width: 640px) {
+  .itemized-item-grid,
+  .itemized-summary-totals {
+    grid-template-columns: 1fr;
+  }
+
+  .itemized-expand-bar,
+  .itemized-inline-panel {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+}

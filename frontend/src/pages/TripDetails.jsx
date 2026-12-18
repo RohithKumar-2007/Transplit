@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import AddExpenseForm from '../components/AddExpenseForm';
 import BalanceDashboard from '../components/BalanceDashboard';
 import ExpenseHistory from '../components/ExpenseHistory';
+import ItemizedBillForm from '../components/ItemizedBillForm';
 import ParticipantsManager from '../components/ParticipantsManager';
 import { fetchTripById, getTripExpenses } from '../utils/api';
 import {
@@ -24,6 +25,7 @@ function TripDetailsContent({ tripId }) {
 
   const [isManagingFriends, setIsManagingFriends] = useState(false);
   const [isAddingExpense, setIsAddingExpense] = useState(false);
+  const [isAddingItemized, setIsAddingItemized] = useState(false);
   const [expenseConfirmation, setExpenseConfirmation] = useState('');
 
   useEffect(() => {
@@ -110,6 +112,7 @@ function TripDetailsContent({ tripId }) {
 
   const handleExpenseCreated = (savedExpense) => {
     setIsAddingExpense(false);
+    setIsAddingItemized(false);
     setExpenses((prev) =>
       [savedExpense, ...prev].sort((a, b) => {
         const dateDiff = new Date(b.expenseDate) - new Date(a.expenseDate);
@@ -118,7 +121,11 @@ function TripDetailsContent({ tripId }) {
       })
     );
     setExpensesError('');
-    setExpenseConfirmation('Expense added successfully!');
+    setExpenseConfirmation(
+      savedExpense?.splitType === 'itemized'
+        ? 'Itemized restaurant bill added successfully!'
+        : 'Expense added successfully!'
+    );
   };
 
   if (loading) {
@@ -316,16 +323,28 @@ function TripDetailsContent({ tripId }) {
             )}
           </div>
 
-          <button
-            type="button"
-            className="btn-primary btn-create-trip"
-            onClick={() => {
-              setExpenseConfirmation('');
-              setIsAddingExpense(true);
-            }}
-          >
-            + Add Expense
-          </button>
+          <div className="details-header-actions">
+            <button
+              type="button"
+              className="btn-outline-forest"
+              onClick={() => {
+                setExpenseConfirmation('');
+                setIsAddingItemized(true);
+              }}
+            >
+              + Add Restaurant Bill
+            </button>
+            <button
+              type="button"
+              className="btn-primary btn-create-trip"
+              onClick={() => {
+                setExpenseConfirmation('');
+                setIsAddingExpense(true);
+              }}
+            >
+              + Add Expense
+            </button>
+          </div>
         </div>
 
         {expenseConfirmation && (
@@ -369,6 +388,15 @@ function TripDetailsContent({ tripId }) {
           key={trip._id}
           trip={trip}
           onClose={() => setIsAddingExpense(false)}
+          onExpenseCreated={handleExpenseCreated}
+        />
+      )}
+
+      {isAddingItemized && (
+        <ItemizedBillForm
+          key={`itemized-${trip._id}`}
+          trip={trip}
+          onClose={() => setIsAddingItemized(false)}
           onExpenseCreated={handleExpenseCreated}
         />
       )}

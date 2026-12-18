@@ -3,7 +3,8 @@ const Expense = require('../models/Expense');
 const Trip = require('../models/Trip');
 
 const ALLOWED_CATEGORIES = ['Food', 'Travel', 'Stay', 'Shopping', 'Activities', 'Other'];
-const ALLOWED_SPLIT_TYPES = ['equal', 'subset'];
+const ALLOWED_SPLIT_TYPES = ['equal', 'subset', 'itemized'];
+const ALLOWED_GST_RATES = [0, 5, 12, 18, 28];
 
 /**
  * Send a clean error response without exposing internal stack traces or secrets.
@@ -43,6 +44,164 @@ const buildDeterministicEqualSplits = (amountPaise, participantIds) => {
     participantId,
     amountPaise: baseShare + (index < remainder ? 1 : 0),
   }));
+};
+
+/**
+ * Calculate GST in integer paise using deterministic half-up rounding to the nearest paisa.
+ */
+const calculateItemGstPaise = (baseAmountPaise, gstPercentage) =>
+  Math.floor((baseAmountPaise * gstPercentage + 50) / 100);
+
+/**
+ * Independently validate itemized restaurant bill items, GST math, per-item shares,
+ * and aggregated splits against the Trip document.
+ */
+const validateAndNormalizeItemizedBill = ({ amountPaise, items, splits, tripParticipants }) => {
+  if (!Array.isArray(items) || items.length === 0) {
+    return { error: 'Itemized bills must include at least one item' };
+  }
+
+  const tripParticipantIds = tripParticipants.map((p) => p._id.toString());
+  const tripParticipantSet = new Set(tripParticipantIds);
+  const aggregatedByParticipant = new Map();
+  const normalizedItems = [];
+  let expectedBillTotalPaise = 0;
+
+  for (let i = 0; i < items.length; i += 1) {
+    const item = items[i];
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      return { error: `Item ${i + 1} must be a valid object` };
+    }
+
+    const itemName = typeof item.itemName === 'string' ? item.itemName.trim() : '';
+    if (!itemName || itemName.length > 100) {
+      return { error: `Item ${i + 1} name must be between 1 and 100 characters` };
+    }
+
+    if (!Number.isSafeInteger(item.baseAmountPaise) || item.baseAmountPaise <= 0) {
+      return { error: `Item "${itemName}" base amount must be a positive safe integer in paise` };
+    }
+
+    if (!ALLOWED_GST_RATES.includes(item.gstPercentage)) {
+      return { error: `Item "${itemName}" GST percentage must be 0, 5, 12, 18, or 28` };
+    }
+
+    const expectedGstPaise = calculateItemGstPaise(item.baseAmountPaise, item.gstPercentage);
+    const expectedTotalPaise = item.baseAmountPaise + expectedGstPaise;
+
+    if (!Number.isSafeInteger(expectedGstPaise) || !Number.isSafeInteger(expectedTotalPaise)) {
+      return { error: `Item "${itemName}" exceeds safe integer limits` };
+    }
+
+    if (item.gstAmountPaise !== expectedGstPaise) {
+      return { error: `Item "${itemName}" GST amount does not match ${item.gstPercentage}% calculation` };
+    }
+
+    if (item.totalAmountPaise !== expectedTotalPaise) {
+      return { error: `Item "${itemName}" total amount does not equal base price plus GST` };
+    }
+
+    if (!Array.isArray(item.participantIds) || item.participantIds.length === 0) {
+      return { error: `Item "${itemName}" must have at least one selected participant` };
+    }
+
+    const seenItemParticipants = new Set();
+    const normalizedParticipantIds = [];
+    for (const rawId of item.participantIds) {
+      const pid = rawId ? String(rawId) : '';
+      if (!mongoose.Types.ObjectId.isValid(pid) || !tripParticipantSet.has(pid)) {
+        return { error: `Item "${itemName}" includes an invalid or non-trip participant` };
+      }
+      if (seenItemParticipants.has(pid)) {
+        return { error: `Item "${itemName}" cannot include duplicate participants` };
+      }
+      seenItemParticipants.add(pid);
+      normalizedParticipantIds.push(pid);
+    }
+
+    const expectedShares = buildDeterministicEqualSplits(
+      expectedTotalPaise,
+      normalizedParticipantIds
+    );
+
+    if (
+      !Array.isArray(item.individualShares) ||
+      item.individualShares.length !== expectedShares.length
+    ) {
+      return { error: `Item "${itemName}" individual shares do not match selected participants` };
+    }
+
+    for (let j = 0; j < expectedShares.length; j += 1) {
+      const submittedShare = item.individualShares[j];
+      const expectedShare = expectedShares[j];
+      if (
+        !submittedShare ||
+        String(submittedShare.participantId) !== expectedShare.participantId ||
+        submittedShare.amountPaise !== expectedShare.amountPaise
+      ) {
+        return { error: `Item "${itemName}" shares do not match deterministic equal split` };
+      }
+
+      const prev = aggregatedByParticipant.get(expectedShare.participantId) || 0;
+      const next = prev + expectedShare.amountPaise;
+      if (!Number.isSafeInteger(next)) {
+        return { error: 'Aggregated participant share exceeds safe integer limits' };
+      }
+      aggregatedByParticipant.set(expectedShare.participantId, next);
+    }
+
+    const nextBillTotal = expectedBillTotalPaise + expectedTotalPaise;
+    if (!Number.isSafeInteger(nextBillTotal)) {
+      return { error: 'Itemized bill total exceeds safe integer limits' };
+    }
+    expectedBillTotalPaise = nextBillTotal;
+
+    normalizedItems.push({
+      itemName,
+      baseAmountPaise: item.baseAmountPaise,
+      gstPercentage: item.gstPercentage,
+      gstAmountPaise: expectedGstPaise,
+      totalAmountPaise: expectedTotalPaise,
+      participantIds: normalizedParticipantIds,
+      individualShares: expectedShares,
+    });
+  }
+
+  if (amountPaise !== expectedBillTotalPaise) {
+    return { error: 'Bill total amount does not equal the sum of all item totals' };
+  }
+
+  const expectedSplits = tripParticipantIds
+    .filter((id) => aggregatedByParticipant.has(id))
+    .map((participantId) => ({
+      participantId,
+      amountPaise: aggregatedByParticipant.get(participantId),
+    }));
+
+  if (!Array.isArray(splits) || splits.length !== expectedSplits.length) {
+    return { error: 'Submitted itemized splits do not match aggregated participant shares' };
+  }
+
+  const submittedMap = new Map();
+  for (const s of splits) {
+    if (!s || typeof s !== 'object') {
+      return { error: 'Each split entry must be a valid object' };
+    }
+    const pid = s.participantId ? String(s.participantId) : '';
+    if (submittedMap.has(pid) || !Number.isSafeInteger(s.amountPaise)) {
+      return { error: 'Invalid or duplicate participant in submitted splits' };
+    }
+    submittedMap.set(pid, s.amountPaise);
+  }
+
+  const matchesAggregatedSplits = expectedSplits.every(
+    (expected) => submittedMap.get(expected.participantId) === expected.amountPaise
+  );
+  if (!matchesAggregatedSplits) {
+    return { error: 'Submitted splits do not match aggregated itemized bill shares' };
+  }
+
+  return { error: null, normalizedItems, expectedSplits };
 };
 
 /**
@@ -147,6 +306,7 @@ const createExpense = async (req, res) => {
       category,
       expenseDate,
       splits,
+      items,
       notes,
     } = req.body || {};
 
@@ -157,7 +317,7 @@ const createExpense = async (req, res) => {
       });
     }
 
-    if (!Number.isInteger(amountPaise) || amountPaise <= 0) {
+    if (!Number.isSafeInteger(amountPaise) || amountPaise <= 0) {
       return res.status(400).json({
         success: false,
         message: 'Amount must be a positive integer in paise',
@@ -167,7 +327,7 @@ const createExpense = async (req, res) => {
     if (!ALLOWED_SPLIT_TYPES.includes(splitType)) {
       return res.status(400).json({
         success: false,
-        message: 'Split type must be either equal or subset',
+        message: 'Split type must be equal, subset, or itemized',
       });
     }
 
@@ -201,24 +361,46 @@ const createExpense = async (req, res) => {
       });
     }
 
-    const splitValidationError = validateSubmittedSplits({
-      amountPaise,
-      splitType,
-      splits,
-      tripParticipants: trip.participants,
-    });
+    let normalizedSplits = [];
+    let normalizedItems;
 
-    if (splitValidationError) {
-      return res.status(400).json({
-        success: false,
-        message: splitValidationError,
+    if (splitType === 'itemized') {
+      const itemizedValidation = validateAndNormalizeItemizedBill({
+        amountPaise,
+        items,
+        splits,
+        tripParticipants: trip.participants,
       });
-    }
 
-    const normalizedSplits = splits.map((split) => ({
-      participantId: String(split.participantId),
-      amountPaise: split.amountPaise,
-    }));
+      if (itemizedValidation.error) {
+        return res.status(400).json({
+          success: false,
+          message: itemizedValidation.error,
+        });
+      }
+
+      normalizedItems = itemizedValidation.normalizedItems;
+      normalizedSplits = itemizedValidation.expectedSplits;
+    } else {
+      const splitValidationError = validateSubmittedSplits({
+        amountPaise,
+        splitType,
+        splits,
+        tripParticipants: trip.participants,
+      });
+
+      if (splitValidationError) {
+        return res.status(400).json({
+          success: false,
+          message: splitValidationError,
+        });
+      }
+
+      normalizedSplits = splits.map((split) => ({
+        participantId: String(split.participantId),
+        amountPaise: split.amountPaise,
+      }));
+    }
 
     const expense = new Expense({
       tripId,
@@ -226,9 +408,11 @@ const createExpense = async (req, res) => {
       amountPaise,
       paidBy: paidById,
       splitType,
-      category,
+      expenseType: splitType === 'itemized' ? 'itemized' : 'standard',
+      category: category ?? (splitType === 'itemized' ? 'Food' : 'Other'),
       expenseDate,
       splits: normalizedSplits,
+      items: normalizedItems,
       notes,
     });
 

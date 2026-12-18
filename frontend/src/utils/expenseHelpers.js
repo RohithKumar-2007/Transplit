@@ -165,11 +165,19 @@ export function filterAndSortExpenses(
     const categoryText = String(expense.category || '').toLowerCase();
     const payerName = participantNameById?.get(expense.paidBy) || '';
     const payerText = payerName.toLowerCase();
+    const matchesItemName =
+      Array.isArray(expense.items) &&
+      expense.items.some((item) =>
+        String(item?.itemName || '')
+          .toLowerCase()
+          .includes(trimmedQuery)
+      );
 
     return (
       titleText.includes(trimmedQuery) ||
       categoryText.includes(trimmedQuery) ||
-      payerText.includes(trimmedQuery)
+      payerText.includes(trimmedQuery) ||
+      matchesItemName
     );
   });
 

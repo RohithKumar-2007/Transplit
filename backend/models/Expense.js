@@ -1,7 +1,9 @@
 const mongoose = require('mongoose');
 
-const ALLOWED_SPLIT_TYPES = ['equal', 'subset'];
+const ALLOWED_SPLIT_TYPES = ['equal', 'subset', 'itemized'];
+const ALLOWED_EXPENSE_TYPES = ['standard', 'itemized'];
 const ALLOWED_CATEGORIES = ['Food', 'Travel', 'Stay', 'Shopping', 'Activities', 'Other'];
+const ALLOWED_GST_RATES = [0, 5, 12, 18, 28];
 
 const splitSchema = new mongoose.Schema(
   {
@@ -17,6 +19,77 @@ const splitSchema = new mongoose.Schema(
           return Number.isInteger(value) && value >= 0;
         },
         message: 'Split amount must be a non-negative integer in paise',
+      },
+    },
+  },
+  { _id: false }
+);
+
+const itemSchema = new mongoose.Schema(
+  {
+    itemName: {
+      type: String,
+      required: [true, 'Item name is required'],
+      trim: true,
+      minlength: [1, 'Item name cannot be empty'],
+      maxlength: [100, 'Item name cannot exceed 100 characters'],
+    },
+    baseAmountPaise: {
+      type: Number,
+      required: [true, 'Item base amount in paise is required'],
+      validate: {
+        validator: function (value) {
+          return Number.isSafeInteger(value) && value > 0;
+        },
+        message: 'Item base amount must be a positive integer in paise',
+      },
+    },
+    gstPercentage: {
+      type: Number,
+      required: [true, 'GST percentage is required'],
+      enum: {
+        values: ALLOWED_GST_RATES,
+        message: 'GST percentage must be 0, 5, 12, 18, or 28',
+      },
+    },
+    gstAmountPaise: {
+      type: Number,
+      required: [true, 'Item GST amount in paise is required'],
+      validate: {
+        validator: function (value) {
+          return Number.isSafeInteger(value) && value >= 0;
+        },
+        message: 'Item GST amount must be a non-negative integer in paise',
+      },
+    },
+    totalAmountPaise: {
+      type: Number,
+      required: [true, 'Item total amount in paise is required'],
+      validate: {
+        validator: function (value) {
+          return Number.isSafeInteger(value) && value > 0;
+        },
+        message: 'Item total amount must be a positive integer in paise',
+      },
+    },
+    participantIds: {
+      type: [mongoose.Schema.Types.ObjectId],
+      required: [true, 'Item participant IDs are required'],
+      validate: {
+        validator: function (value) {
+          return Array.isArray(value) && value.length > 0;
+        },
+        message: 'Each item must include at least one participant',
+      },
+    },
+    individualShares: {
+      type: [splitSchema],
+      required: [true, 'Item individual shares are required'],
+      validate: {
+        validator: function (value) {
+          return Array.isArray(value) && value.length > 0;
+        },
+        message: 'Each item must include at least one individual share',
       },
     },
   },
@@ -56,7 +129,28 @@ const expenseSchema = new mongoose.Schema(
       required: [true, 'Split type is required'],
       enum: {
         values: ALLOWED_SPLIT_TYPES,
-        message: 'Split type must be either equal or subset',
+        message: 'Split type must be equal, subset, or itemized',
+      },
+    },
+    expenseType: {
+      type: String,
+      default: 'standard',
+      enum: {
+        values: ALLOWED_EXPENSE_TYPES,
+        message: 'Expense type must be either standard or itemized',
+      },
+    },
+    items: {
+      type: [itemSchema],
+      default: undefined,
+      validate: {
+        validator: function (value) {
+          if (this.splitType !== 'itemized') {
+            return true;
+          }
+          return Array.isArray(value) && value.length > 0;
+        },
+        message: 'Itemized expenses must contain at least one item',
       },
     },
     splits: {

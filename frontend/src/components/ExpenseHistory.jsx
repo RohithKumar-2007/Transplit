@@ -7,7 +7,61 @@ import {
 import { formatCurrency } from '../utils/currencyUtils';
 import { formatLongIndianDate, getParticipantInitials } from '../utils/tripHelpers';
 import '../styles/expenseHistory.css';
+import '../styles/itemizedBillForm.css';
 import '../styles/modal.css';
+
+function isItemizedExpense(expense) {
+  return (
+    Boolean(expense) &&
+    (expense.splitType === 'itemized' || expense.expenseType === 'itemized') &&
+    Array.isArray(expense.items) &&
+    expense.items.length > 0
+  );
+}
+
+function getSplitTypeLabel(expense) {
+  if (isItemizedExpense(expense)) {
+    return 'Itemized Bill';
+  }
+  return expense.splitType === 'equal' ? 'Equal Split' : 'Subset Split';
+}
+
+function ItemizedItemsBreakdown({ items, participantNameById }) {
+  return (
+    <ul className="itemized-detail-list">
+      {items.map((item, idx) => {
+        const shares = Array.isArray(item.individualShares) ? item.individualShares : [];
+        const consumerSummary =
+          shares.length > 0
+            ? shares
+                .map(
+                  (share) =>
+                    `${participantNameById.get(share.participantId) || 'Friend'} (${formatCurrency(share.amountPaise)})`
+                )
+                .join(', ')
+            : (Array.isArray(item.participantIds) ? item.participantIds : [])
+                .map((id) => participantNameById.get(id) || 'Friend')
+                .join(', ');
+
+        return (
+          <li key={`${item.itemName}-${idx}`} className="itemized-detail-row">
+            <div className="itemized-detail-top">
+              <span className="itemized-detail-name">{item.itemName}</span>
+              <span className="itemized-detail-total">
+                {formatCurrency(item.totalAmountPaise)}
+              </span>
+            </div>
+            <div className="itemized-detail-pricing">
+              Base: {formatCurrency(item.baseAmountPaise)} · GST ({item.gstPercentage}%):{' '}
+              {formatCurrency(item.gstAmountPaise)}
+            </div>
+            <div className="itemized-detail-consumers">Shared by: {consumerSummary}</div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 function CategoryIcon({ category }) {
   if (category === 'Food') {
@@ -76,7 +130,8 @@ function ExpenseDetailModal({ expense, participantNameById, onClose }) {
   const payerName = participantNameById.get(expense.paidBy) || 'Unknown participant';
   const splits = Array.isArray(expense.splits) ? expense.splits : [];
   const totalAllocatedPaise = splits.reduce((sum, s) => sum + (s.amountPaise || 0), 0);
-  const splitLabel = expense.splitType === 'equal' ? 'Equal Split' : 'Subset Split';
+  const itemized = isItemizedExpense(expense);
+  const splitLabel = getSplitTypeLabel(expense);
   const totalsMatch = totalAllocatedPaise === expense.amountPaise;
 
   return (
@@ -127,9 +182,26 @@ function ExpenseDetailModal({ expense, participantNameById, onClose }) {
             </div>
           )}
 
+          {itemized && (
+            <div className="split-breakdown">
+              <div className="split-breakdown-header">
+                <h3 className="split-breakdown-title">Itemized Restaurant Bill</h3>
+                <span className="split-breakdown-badge">
+                  {expense.items.length} {expense.items.length === 1 ? 'item' : 'items'}
+                </span>
+              </div>
+              <ItemizedItemsBreakdown
+                items={expense.items}
+                participantNameById={participantNameById}
+              />
+            </div>
+          )}
+
           <div className="split-breakdown">
             <div className="split-breakdown-header">
-              <h3 className="split-breakdown-title">Split among</h3>
+              <h3 className="split-breakdown-title">
+                {itemized ? 'Participant Totals' : 'Split among'}
+              </h3>
               <span className="split-breakdown-badge">
                 {splits.length} {splits.length === 1 ? 'participant' : 'participants'}
               </span>
@@ -191,6 +263,19 @@ function ExpenseHistory({
   const [categoryFilter, setCategoryFilter] = useState('All Categories');
   const [sortOrder, setSortOrder] = useState('newest');
   const [selectedExpense, setSelectedExpense] = useState(null);
+  const [expandedItemizedIds, setExpandedItemizedIds] = useState(() => new Set());
+
+  const toggleExpandedItems = (expenseId) => {
+    setExpandedItemizedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(expenseId)) {
+        next.delete(expenseId);
+      } else {
+        next.add(expenseId);
+      }
+      return next;
+    });
+  };
 
   const participantNameById = useMemo(
     () => new Map(participants.map((p) => [p._id, p.name])),
@@ -341,15 +426,15 @@ function ExpenseHistory({
                 {group.items.map((expense) => {
                   const payerName =
                     participantNameById.get(expense.paidBy) || 'Unknown participant';
-                  const splitLabel =
-                    expense.splitType === 'equal' ? 'Equal Split' : 'Subset Split';
+                  const itemized = isItemizedExpense(expense);
+                  const splitLabel = getSplitTypeLabel(expense);
                   const shareCount = Array.isArray(expense.splits) ? expense.splits.length : 0;
                   const participantLabel =
                     shareCount === 1 ? '1 participant' : `${shareCount} participants`;
+                  const isExpanded = expandedItemizedIds.has(expense._id);
 
-                  return (
+                  const cardButton = (
                     <button
-                      key={expense._id}
                       type="button"
                       className="expense-timeline-card"
                       onClick={() => setSelectedExpense(expense)}
@@ -375,11 +460,44 @@ function ExpenseHistory({
                         <div className="expense-card-bottom">
                           <span className="expense-card-payer">Paid by {payerName}</span>
                           <span className="expense-split-pill">
-                            {splitLabel} · {participantLabel}
+                            {itemized
+                              ? `${splitLabel} · ${expense.items.length} ${expense.items.length === 1 ? 'item' : 'items'} · ${participantLabel}`
+                              : `${splitLabel} · ${participantLabel}`}
                           </span>
                         </div>
                       </div>
                     </button>
+                  );
+
+                  if (!itemized) {
+                    return <div key={expense._id}>{cardButton}</div>;
+                  }
+
+                  return (
+                    <div key={expense._id} className="expense-timeline-item-wrap">
+                      {cardButton}
+                      <div className="itemized-expand-bar">
+                        <span className="itemized-expand-meta">
+                          {expense.items.length} {expense.items.length === 1 ? 'item' : 'items'} with GST breakdown
+                        </span>
+                        <button
+                          type="button"
+                          className="btn-expand-items"
+                          onClick={() => toggleExpandedItems(expense._id)}
+                          aria-expanded={isExpanded}
+                        >
+                          {isExpanded ? 'Hide items ▴' : 'View items ▾'}
+                        </button>
+                      </div>
+                      {isExpanded && (
+                        <div className="itemized-inline-panel">
+                          <ItemizedItemsBreakdown
+                            items={expense.items}
+                            participantNameById={participantNameById}
+                          />
+                        </div>
+                      )}
+                    </div>
                   );
                 })}
               </div>
