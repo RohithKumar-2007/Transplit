@@ -102,3 +102,27 @@ export async function getTripExpenses(tripId, signal) {
   const data = await parseApiResponse(response, 'Unable to load expenses. Please try again.');
   return Array.isArray(data) ? data : [];
 }
+
+/**
+ * Retrieve all recorded repayments for a trip via GET /api/repayments/trip/:tripId.
+ */
+export async function getTripRepayments(tripId, signal) {
+  const response = await fetch(`${API_BASE_URL}/api/repayments/trip/${tripId}`, { signal });
+  const data = await parseApiResponse(response, 'Unable to load repayment history.');
+  return Array.isArray(data) ? data : [];
+}
+
+/**
+ * Record a partial or full repayment via POST /api/repayments.
+ */
+export async function createRepayment(repaymentData) {
+  const response = await fetch(`${API_BASE_URL}/api/repayments`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(repaymentData),
+  });
+
+  return parseApiResponse(response, 'Unable to record repayment.');
+}

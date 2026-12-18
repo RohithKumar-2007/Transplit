@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   calculateNetBalances,
   calculateSettlements,
@@ -8,8 +8,12 @@ import {
   verifySettlementsResult,
 } from '../utils/balanceCalculations';
 import { formatCurrency, validatePaise } from '../utils/currencyUtils';
+import { buildSettlementTrackers } from '../utils/repaymentCalculations';
 import { getParticipantInitials } from '../utils/tripHelpers';
+import RepaymentForm from './RepaymentForm';
+import RepaymentHistory from './RepaymentHistory';
 import '../styles/balanceDashboard.css';
+import '../styles/repayment.css';
 
 const STATUS_META = {
   gets_back: {
@@ -29,6 +33,21 @@ const STATUS_META = {
   },
 };
 
+const REPAYMENT_STATUS_META = {
+  pending: {
+    label: 'Pending',
+    badgeClass: 'repayment-status--pending',
+  },
+  partially_paid: {
+    label: 'Partially Paid',
+    badgeClass: 'repayment-status--partially-paid',
+  },
+  paid: {
+    label: 'Paid',
+    badgeClass: 'repayment-status--paid',
+  },
+};
+
 function formatSignedNetBalance(netBalancePaise) {
   const formatted = formatCurrency(netBalancePaise);
   return netBalancePaise > 0 ? `+${formatted}` : formatted;
@@ -37,10 +56,19 @@ function formatSignedNetBalance(netBalancePaise) {
 function BalanceDashboard({
   participants = [],
   expenses = [],
+  repayments = [],
+  repaymentsLoading = false,
+  repaymentsError = '',
+  onRetryRepayments,
+  onRepaymentRecorded,
   tripId = null,
   loading = false,
   error = '',
 }) {
+  const [repaymentModalOpen, setRepaymentModalOpen] = useState(false);
+  const [selectedPair, setSelectedPair] = useState(null);
+  const [repaymentConfirmation, setRepaymentConfirmation] = useState('');
+
   const dashboardState = useMemo(() => {
     if (loading || error) {
       return { status: 'idle' };
@@ -105,6 +133,12 @@ function BalanceDashboard({
         throw new Error('Settlement totals failed consistency verification.');
       }
 
+      const repaymentTracking = buildSettlementTrackers(
+        settlements,
+        Array.isArray(repayments) ? repayments : [],
+        tripId
+      );
+
       return {
         status: 'ready',
         totalExpenditurePaise,
@@ -113,11 +147,27 @@ function BalanceDashboard({
         totalOwedPaise,
         totalReceivablePaise,
         totalSettlementPaise: totalOutgoingPaise,
+        repaymentTracking,
       };
     } catch {
       return { status: 'invalid' };
     }
-  }, [participants, expenses, tripId, loading, error]);
+  }, [participants, expenses, repayments, tripId, loading, error]);
+
+  const handleOpenRepaymentModal = (pair = null) => {
+    setRepaymentConfirmation('');
+    setSelectedPair(pair);
+    setRepaymentModalOpen(true);
+  };
+
+  const handleRepaymentSuccess = async (savedRepayment) => {
+    setRepaymentModalOpen(false);
+    setSelectedPair(null);
+    if (onRepaymentRecorded) {
+      await onRepaymentRecorded(savedRepayment);
+    }
+    setRepaymentConfirmation('Repayment recorded successfully!');
+  };
 
   if (loading) {
     return (
@@ -151,8 +201,16 @@ function BalanceDashboard({
     settlements,
     totalOwedPaise,
     totalReceivablePaise,
-    totalSettlementPaise,
+    repaymentTracking,
   } = dashboardState;
+
+  const {
+    trackers,
+    totalRepaidPaise,
+    totalRemainingPaise,
+    pendingCount,
+    allCompleted,
+  } = repaymentTracking;
 
   return (
     <div className="balance-dashboard">
@@ -175,11 +233,11 @@ function BalanceDashboard({
 
         <div className="balance-summary-card">
           <span className="balance-summary-label">Pending Settlements</span>
-          <span className="balance-summary-value">{settlements.length}</span>
+          <span className="balance-summary-value">{pendingCount}</span>
         </div>
       </div>
 
-      {/* Individual Participant Balances */}
+      {/* Individual Participant Balances (unchanged by repayments) */}
       <div className="balance-subsection">
         <div className="balance-subsection-header">
           <h4 className="balance-subsection-title">Participant Balances</h4>
@@ -232,11 +290,34 @@ function BalanceDashboard({
         </div>
       </div>
 
-      {/* Suggested Settlements & Settlement Summary */}
+      {/* Suggested Settlements & Repayment Tracking */}
       <div className="balance-subsection">
         <div className="balance-subsection-header">
-          <h4 className="balance-subsection-title">Suggested Settlements</h4>
+          <h4 className="balance-subsection-title">Suggested Settlements &amp; Repayments</h4>
+          {settlements.length > 0 && !allCompleted && (
+            <button
+              type="button"
+              className="btn-record-repayment"
+              onClick={() => handleOpenRepaymentModal(null)}
+            >
+              + Record Repayment
+            </button>
+          )}
         </div>
+
+        {repaymentConfirmation && (
+          <div className="success-banner" role="status" aria-live="polite">
+            <span>{repaymentConfirmation}</span>
+            <button
+              type="button"
+              className="success-banner-close"
+              onClick={() => setRepaymentConfirmation('')}
+              aria-label="Dismiss repayment notification"
+            >
+              ×
+            </button>
+          </div>
+        )}
 
         <div className="settlement-summary-bar" role="region" aria-label="Settlement summary">
           <div className="settlement-summary-item">
@@ -250,13 +331,13 @@ function BalanceDashboard({
           </div>
 
           <div className="settlement-summary-item">
-            <span className="settlement-summary-label">Suggested Transfers</span>
-            <span className="settlement-summary-value">{settlements.length}</span>
+            <span className="settlement-summary-label">Total Repaid</span>
+            <span className="settlement-summary-value">{formatCurrency(totalRepaidPaise)}</span>
           </div>
 
           <div className="settlement-summary-item">
-            <span className="settlement-summary-label">Total Settlement Amount</span>
-            <span className="settlement-summary-value">{formatCurrency(totalSettlementPaise)}</span>
+            <span className="settlement-summary-label">Remaining Balance</span>
+            <span className="settlement-summary-value">{formatCurrency(totalRemainingPaise)}</span>
           </div>
         </div>
 
@@ -266,24 +347,136 @@ function BalanceDashboard({
             <p className="balance-settled-text">Everyone is settled!</p>
           </div>
         ) : (
-          <ul className="settlement-list">
-            {settlements.map((transfer) => (
-              <li
-                key={`${transfer.fromParticipantId}-${transfer.toParticipantId}`}
-                className="settlement-row"
-              >
-                <div className="settlement-transfer-text">
-                  <span className="settlement-payer">{transfer.fromName}</span>
-                  <span className="settlement-verb">pays</span>
-                  <span className="settlement-receiver">{transfer.toName}</span>
-                </div>
+          <>
+            {allCompleted && (
+              <div className="balance-settled-banner" role="status">
+                <span className="balance-settled-icon" aria-hidden="true">✓</span>
+                <p className="balance-settled-text">All settlements completed!</p>
+              </div>
+            )}
 
-                <span className="settlement-amount">{formatCurrency(transfer.amountPaise)}</span>
-              </li>
-            ))}
-          </ul>
+            <ul className="settlement-list">
+              {trackers.map((tracker) => {
+                const statusMeta =
+                  REPAYMENT_STATUS_META[tracker.status] || REPAYMENT_STATUS_META.pending;
+
+                return (
+                  <li
+                    key={`${tracker.fromParticipantId}-${tracker.toParticipantId}`}
+                    className="settlement-tracker-card"
+                  >
+                    <div className="settlement-tracker-top">
+                      <div className="settlement-pair-heading">
+                        <span>{tracker.fromName}</span>
+                        <span className="settlement-pair-arrow" aria-hidden="true">→</span>
+                        <span>{tracker.toName}</span>
+                      </div>
+
+                      <div className="settlement-tracker-actions">
+                        <span className={`repayment-status-badge ${statusMeta.badgeClass}`}>
+                          {statusMeta.label}
+                        </span>
+
+                        {tracker.status !== 'paid' && (
+                          <button
+                            type="button"
+                            className="btn-record-repayment"
+                            onClick={() => handleOpenRepaymentModal(tracker)}
+                          >
+                            Record Repayment
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="settlement-tracker-metrics">
+                      <div className="repayment-metric-box">
+                        <span className="repayment-metric-label">Original Amount</span>
+                        <span className="repayment-metric-value">
+                          {formatCurrency(tracker.originalAmountPaise)}
+                        </span>
+                      </div>
+
+                      <div className="repayment-metric-box">
+                        <span className="repayment-metric-label">Total Repaid</span>
+                        <span className="repayment-metric-value">
+                          {formatCurrency(tracker.totalRepaidPaise)}
+                        </span>
+                      </div>
+
+                      <div className="repayment-metric-box">
+                        <span className="repayment-metric-label">Remaining</span>
+                        <span
+                          className={`repayment-metric-value ${
+                            tracker.remainingAmountPaise > 0
+                              ? 'repayment-metric-value--remaining'
+                              : 'repayment-metric-value--cleared'
+                          }`}
+                        >
+                          {formatCurrency(tracker.remainingAmountPaise)}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="repayment-progress-wrap">
+                      <div
+                        className="repayment-progress-track"
+                        role="progressbar"
+                        aria-valuenow={tracker.progressPercent}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-label={`Repayment completion for ${tracker.fromName} to ${tracker.toName}`}
+                      >
+                        <div
+                          className="repayment-progress-fill"
+                          style={{ width: `${tracker.progressPercent}%` }}
+                        />
+                      </div>
+                      <span className="repayment-progress-label">
+                        {tracker.progressPercent}% repaid
+                      </span>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </>
         )}
       </div>
+
+      {/* Repayment History */}
+      <div className="balance-subsection">
+        <div className="balance-subsection-header">
+          <h4 className="balance-subsection-title">Repayment History</h4>
+          {!repaymentsLoading && !repaymentsError && (
+            <span className="details-count-badge">
+              {repayments.length} {repayments.length === 1 ? 'repayment' : 'repayments'}
+            </span>
+          )}
+        </div>
+
+        <RepaymentHistory
+          repayments={repayments}
+          participants={participants}
+          loading={repaymentsLoading}
+          error={repaymentsError}
+          onRetry={onRetryRepayments}
+        />
+      </div>
+
+      {repaymentModalOpen && (
+        <RepaymentForm
+          tripId={tripId}
+          participants={participants}
+          settlementTrackers={trackers}
+          initialPair={selectedPair}
+          onClose={() => {
+            setRepaymentModalOpen(false);
+            setSelectedPair(null);
+          }}
+          onRepaymentRecorded={handleRepaymentSuccess}
+        />
+      )}
     </div>
   );
 }

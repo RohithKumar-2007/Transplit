@@ -5,7 +5,7 @@ import BalanceDashboard from '../components/BalanceDashboard';
 import ExpenseHistory from '../components/ExpenseHistory';
 import ItemizedBillForm from '../components/ItemizedBillForm';
 import ParticipantsManager from '../components/ParticipantsManager';
-import { fetchTripById, getTripExpenses } from '../utils/api';
+import { fetchTripById, getTripExpenses, getTripRepayments } from '../utils/api';
 import {
   formatIndianDate,
   getParticipantInitials,
@@ -23,6 +23,10 @@ function TripDetailsContent({ tripId }) {
   const [expensesLoading, setExpensesLoading] = useState(true);
   const [expensesError, setExpensesError] = useState('');
 
+  const [repayments, setRepayments] = useState([]);
+  const [repaymentsLoading, setRepaymentsLoading] = useState(true);
+  const [repaymentsError, setRepaymentsError] = useState('');
+
   const [isManagingFriends, setIsManagingFriends] = useState(false);
   const [isAddingExpense, setIsAddingExpense] = useState(false);
   const [isAddingItemized, setIsAddingItemized] = useState(false);
@@ -32,9 +36,10 @@ function TripDetailsContent({ tripId }) {
     const controller = new AbortController();
 
     async function loadTripAndExpenses() {
-      const [tripResult, expensesResult] = await Promise.allSettled([
+      const [tripResult, expensesResult, repaymentsResult] = await Promise.allSettled([
         fetchTripById(tripId, controller.signal),
         getTripExpenses(tripId, controller.signal),
+        getTripRepayments(tripId, controller.signal),
       ]);
 
       if (controller.signal.aborted) {
@@ -56,6 +61,14 @@ function TripDetailsContent({ tripId }) {
         setExpensesError('Unable to load expenses. Please try again.');
       }
       setExpensesLoading(false);
+
+      if (repaymentsResult.status === 'fulfilled') {
+        setRepayments(repaymentsResult.value);
+        setRepaymentsError('');
+      } else {
+        setRepaymentsError('Unable to load repayment history.');
+      }
+      setRepaymentsLoading(false);
     }
 
     loadTripAndExpenses();
@@ -67,10 +80,13 @@ function TripDetailsContent({ tripId }) {
     setError('');
     setExpensesLoading(true);
     setExpensesError('');
+    setRepaymentsLoading(true);
+    setRepaymentsError('');
 
-    const [tripResult, expensesResult] = await Promise.allSettled([
+    const [tripResult, expensesResult, repaymentsResult] = await Promise.allSettled([
       fetchTripById(tripId),
       getTripExpenses(tripId),
+      getTripRepayments(tripId),
     ]);
 
     if (tripResult.status === 'fulfilled') {
@@ -86,6 +102,13 @@ function TripDetailsContent({ tripId }) {
       setExpensesError('Unable to load expenses. Please try again.');
     }
     setExpensesLoading(false);
+
+    if (repaymentsResult.status === 'fulfilled') {
+      setRepayments(repaymentsResult.value);
+    } else {
+      setRepaymentsError('Unable to load repayment history.');
+    }
+    setRepaymentsLoading(false);
   };
 
   const handleRetryExpenses = async () => {
@@ -99,6 +122,31 @@ function TripDetailsContent({ tripId }) {
       setExpensesError('Unable to load expenses. Please try again.');
     } finally {
       setExpensesLoading(false);
+    }
+  };
+
+  const handleRetryRepayments = async () => {
+    setRepaymentsLoading(true);
+    setRepaymentsError('');
+
+    try {
+      const list = await getTripRepayments(tripId);
+      setRepayments(list);
+    } catch {
+      setRepaymentsError('Unable to load repayment history.');
+    } finally {
+      setRepaymentsLoading(false);
+    }
+  };
+
+  const handleRepaymentRecorded = async (savedRepayment) => {
+    setRepayments((prev) => [savedRepayment, ...prev]);
+    setRepaymentsError('');
+    try {
+      const refreshedList = await getTripRepayments(tripId);
+      setRepayments(refreshedList);
+    } catch {
+      // Keep the newly recorded item in state if background sync fails
     }
   };
 
@@ -308,6 +356,11 @@ function TripDetailsContent({ tripId }) {
           tripId={trip._id}
           participants={participants}
           expenses={expenses}
+          repayments={repayments}
+          repaymentsLoading={repaymentsLoading}
+          repaymentsError={repaymentsError}
+          onRetryRepayments={handleRetryRepayments}
+          onRepaymentRecorded={handleRepaymentRecorded}
           loading={expensesLoading}
           error={expensesError}
         />

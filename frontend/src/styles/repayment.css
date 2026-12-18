@@ -1,0 +1,252 @@
+/* Repayment Tracking & History */
+.settlement-tracker-card {
+  padding: 16px 18px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-cream-50);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.settlement-tracker-card:hover {
+  border-color: var(--color-forest-700);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.settlement-tracker-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+
+.settlement-pair-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--color-forest-900);
+}
+
+.settlement-pair-arrow {
+  color: var(--color-forest-700);
+  font-weight: 700;
+}
+
+.settlement-tracker-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.repayment-status-badge {
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.repayment-status--pending {
+  background-color: #f3efe2;
+  color: #735a22;
+}
+
+.repayment-status--partially-paid {
+  background-color: #eaf2f8;
+  color: #1f4e78;
+}
+
+.repayment-status--paid {
+  background-color: var(--color-status-active-bg);
+  color: var(--color-status-active-text);
+}
+
+.settlement-tracker-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.repayment-metric-box {
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-soft);
+  background-color: var(--color-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.repayment-metric-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.repayment-metric-value {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--color-forest-900);
+}
+
+.repayment-metric-value--remaining {
+  color: #9c2f27;
+}
+
+.repayment-metric-value--cleared {
+  color: var(--color-status-active-text);
+}
+
+.repayment-progress-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.repayment-progress-track {
+  flex: 1;
+  height: 7px;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-border-soft);
+  overflow: hidden;
+}
+
+.repayment-progress-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-forest-800);
+  transition: width 0.2s ease;
+}
+
+.repayment-progress-label {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  min-width: 72px;
+  text-align: right;
+}
+
+.btn-record-repayment {
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-forest-800);
+  background-color: var(--color-forest-800);
+  color: var(--color-cream-50);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.btn-record-repayment:hover {
+  background-color: var(--color-forest-900);
+}
+
+.repayment-fill-btn {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-forest-800);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.repayment-fill-btn:hover {
+  color: var(--color-forest-900);
+}
+
+.repayment-pair-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-soft);
+  background-color: var(--color-forest-50);
+}
+
+/* Repayment History List */
+.repayment-history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.repayment-history-row {
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-soft);
+  background-color: var(--color-cream-50);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.repayment-history-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.repayment-history-pair {
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--color-forest-900);
+}
+
+.repayment-history-amount {
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--color-status-active-text);
+}
+
+.repayment-history-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  font-size: 0.82rem;
+  color: var(--color-text-secondary);
+}
+
+.repayment-method-pill {
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  color: var(--color-forest-800);
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.repayment-history-note {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--color-text-secondary);
+  font-style: italic;
+}
+
+@media (max-width: 600px) {
+  .settlement-tracker-metrics,
+  .repayment-pair-summary {
+    grid-template-columns: 1fr;
+  }
+}
