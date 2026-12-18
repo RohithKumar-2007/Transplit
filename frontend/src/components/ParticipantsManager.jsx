@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { addParticipant, fetchTripById, removeParticipant } from '../utils/api';
 import { getParticipantInitials } from '../utils/tripHelpers';
+import { useModalEscape } from '../utils/useModalEscape';
 import '../styles/modal.css';
 
 function ParticipantsManager({ trip, onClose, onParticipantsUpdated }) {
@@ -16,6 +17,8 @@ function ParticipantsManager({ trip, onClose, onParticipantsUpdated }) {
   const [isAdding, setIsAdding] = useState(false);
   const [confirmingId, setConfirmingId] = useState(null);
   const [removingId, setRemovingId] = useState(null);
+
+  useModalEscape(true, onClose, Boolean(removingId) || isAdding);
 
   useEffect(() => {
     const controller = new AbortController();

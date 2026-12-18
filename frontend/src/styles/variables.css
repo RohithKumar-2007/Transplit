@@ -17,12 +17,23 @@
   --color-text-secondary: #58635c;
   --color-text-muted: #7c8780;
 
+  /* Semantic status palette */
   --color-status-active-bg: #e6f2eb;
   --color-status-active-text: #1f5c3e;
   --color-status-upcoming-bg: #f3efe2;
   --color-status-upcoming-text: #735a22;
   --color-status-done-bg: #eef0ee;
   --color-status-done-text: #556059;
+
+  --color-danger-bg: #fdf4f3;
+  --color-danger-border: #e4c8c4;
+  --color-danger-text: #8c2d24;
+  --color-danger-strong: #9d382e;
+
+  --color-info-bg: #eaf2f8;
+  --color-info-text: #1f4e78;
+
+  --color-focus-ring: rgba(31, 77, 58, 0.16);
 
   --radius-sm: 8px;
   --radius-md: 12px;

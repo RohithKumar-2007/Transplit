@@ -12,12 +12,14 @@
 }
 
 .balance-summary-card {
+  height: 100%;
   padding: 16px 18px;
   border-radius: var(--radius-md);
   border: 1px solid var(--color-border-soft);
   background-color: var(--color-cream-50);
   display: flex;
   flex-direction: column;
+  justify-content: space-between;
   gap: 6px;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
@@ -121,8 +123,8 @@
 }
 
 .balance-status--owes {
-  background-color: #fdf2f0;
-  color: #9c2f27;
+  background-color: var(--color-danger-bg);
+  color: var(--color-danger-text);
 }
 
 .balance-status--settled {
@@ -142,6 +144,7 @@
   display: flex;
   flex-direction: column;
   gap: 3px;
+  min-width: 0;
 }
 
 .balance-metric-label {
@@ -162,7 +165,7 @@
 }
 
 .balance-metric-value--negative {
-  color: #9c2f27;
+  color: var(--color-danger-text);
   font-weight: 700;
 }
 
@@ -240,7 +243,7 @@
 
 .settlement-payer {
   font-weight: 700;
-  color: #9c2f27;
+  color: var(--color-danger-text);
 }
 
 .settlement-verb {
@@ -262,7 +265,7 @@
 
 /* Settled, Loading, Empty & Error States */
 .balance-settled-banner {
-  padding: 18px 20px;
+  padding: 16px 18px;
   border-radius: var(--radius-md);
   border: 1px solid #c9decb;
   background-color: var(--color-forest-50);
@@ -306,8 +309,8 @@
 .balance-error-state {
   padding: 24px 20px;
   border-radius: var(--radius-md);
-  border: 1px solid #e4c8c4;
-  background-color: #fdf6f5;
+  border: 1px solid var(--color-danger-border);
+  background-color: var(--color-danger-bg);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -316,10 +319,10 @@
 }
 
 .balance-error-state .state-title {
-  color: #7d2f27;
+  color: var(--color-danger-text);
 }
 
-@media (max-width: 960px) {
+@media (max-width: 1023px) {
   .balance-summary-grid,
   .settlement-summary-bar {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -344,5 +347,12 @@
   .settlement-row {
     flex-direction: column;
     align-items: flex-start;
+  }
+}
+
+@media (max-width: 479px) {
+  .balance-participant-card,
+  .balance-summary-card {
+    padding: 14px;
   }
 }

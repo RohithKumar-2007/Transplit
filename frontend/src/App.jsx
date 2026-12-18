@@ -14,7 +14,10 @@ function App() {
       <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
       <div className="main-area">
-        <Topbar onMenuToggle={() => setSidebarOpen((open) => !open)} />
+        <Topbar
+          isMenuOpen={sidebarOpen}
+          onMenuToggle={() => setSidebarOpen((open) => !open)}
+        />
 
         <main className="page-content">
           <Routes>

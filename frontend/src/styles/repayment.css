@@ -29,9 +29,11 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
+  min-width: 0;
   font-size: 0.98rem;
   font-weight: 700;
   color: var(--color-forest-900);
+  overflow-wrap: anywhere;
 }
 
 .settlement-pair-arrow {
@@ -54,13 +56,13 @@
 }
 
 .repayment-status--pending {
-  background-color: #f3efe2;
-  color: #735a22;
+  background-color: var(--color-status-upcoming-bg);
+  color: var(--color-status-upcoming-text);
 }
 
 .repayment-status--partially-paid {
-  background-color: #eaf2f8;
-  color: #1f4e78;
+  background-color: var(--color-info-bg);
+  color: var(--color-info-text);
 }
 
 .repayment-status--paid {
@@ -82,6 +84,7 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
 }
 
 .repayment-metric-label {
@@ -99,7 +102,7 @@
 }
 
 .repayment-metric-value--remaining {
-  color: #9c2f27;
+  color: var(--color-danger-text);
 }
 
 .repayment-metric-value--cleared {
@@ -136,6 +139,10 @@
 }
 
 .btn-record-repayment {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
   padding: 6px 12px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--color-forest-800);
@@ -144,6 +151,7 @@
   font-family: inherit;
   font-size: 0.8rem;
   font-weight: 600;
+  line-height: 1.25;
   cursor: pointer;
   transition: background-color 0.15s ease;
 }
@@ -210,12 +218,14 @@
   font-size: 0.94rem;
   font-weight: 700;
   color: var(--color-forest-900);
+  overflow-wrap: anywhere;
 }
 
 .repayment-history-amount {
   font-size: 0.98rem;
   font-weight: 700;
   color: var(--color-status-active-text);
+  flex-shrink: 0;
 }
 
 .repayment-history-meta {
@@ -242,11 +252,24 @@
   font-size: 0.82rem;
   color: var(--color-text-secondary);
   font-style: italic;
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 600px) {
   .settlement-tracker-metrics,
   .repayment-pair-summary {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 479px) {
+  .settlement-tracker-card,
+  .repayment-history-row {
+    padding: 14px;
+  }
+
+  .settlement-tracker-actions {
+    width: 100%;
+    justify-content: space-between;
   }
 }

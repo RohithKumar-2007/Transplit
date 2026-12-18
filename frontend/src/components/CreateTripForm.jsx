@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { createTrip } from '../utils/api';
+import { useModalEscape } from '../utils/useModalEscape';
 import '../styles/modal.css';
 
 function CreateTripForm({ isOpen, onClose, onTripCreated }) {
@@ -12,10 +13,6 @@ function CreateTripForm({ isOpen, onClose, onTripCreated }) {
   const [submitError, setSubmitError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  if (!isOpen) {
-    return null;
-  }
-
   const resetForm = () => {
     setName('');
     setDestination('');
@@ -25,6 +22,20 @@ function CreateTripForm({ isOpen, onClose, onTripCreated }) {
     setFieldErrors({});
     setSubmitError('');
   };
+
+  const handleCancel = () => {
+    if (isSubmitting) {
+      return;
+    }
+    resetForm();
+    onClose();
+  };
+
+  useModalEscape(isOpen, handleCancel, isSubmitting);
+
+  if (!isOpen) {
+    return null;
+  }
 
   const clearFieldError = (field) => {
     if (fieldErrors[field]) {
@@ -65,14 +76,6 @@ function CreateTripForm({ isOpen, onClose, onTripCreated }) {
     }
 
     return errors;
-  };
-
-  const handleCancel = () => {
-    if (isSubmitting) {
-      return;
-    }
-    resetForm();
-    onClose();
   };
 
   const handleSubmit = async (e) => {

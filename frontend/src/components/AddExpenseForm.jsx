@@ -11,6 +11,7 @@ import {
   calculateSubsetSplit,
 } from '../utils/splitCalculations';
 import { getParticipantInitials } from '../utils/tripHelpers';
+import { useModalEscape } from '../utils/useModalEscape';
 import '../styles/modal.css';
 
 function AddExpenseForm({ trip, onClose, onExpenseCreated }) {
@@ -101,6 +102,8 @@ function AddExpenseForm({ trip, onClose, onExpenseCreated }) {
     }
     onClose();
   };
+
+  useModalEscape(true, handleCancel, isSubmitting);
 
   const handleSubmit = async (e) => {
     e.preventDefault();

@@ -9,6 +9,7 @@ import {
   validateItemizedBillForm,
 } from '../utils/itemizedCalculations';
 import { getParticipantInitials } from '../utils/tripHelpers';
+import { useModalEscape } from '../utils/useModalEscape';
 import '../styles/modal.css';
 import '../styles/itemizedBillForm.css';
 
@@ -198,6 +199,8 @@ function ItemizedBillForm({ trip, onClose, onExpenseCreated }) {
     }
     onClose();
   };
+
+  useModalEscape(true, handleCancel, isSubmitting);
 
   const handleSubmit = async (e) => {
     e.preventDefault();

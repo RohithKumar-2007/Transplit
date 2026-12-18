@@ -1,4 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
+import { useModalEscape } from '../utils/useModalEscape';
 
 function NavIcon({ id }) {
   if (id === 'dashboard') {
@@ -34,23 +35,36 @@ function Sidebar({ isOpen, onClose }) {
   const { pathname } = useLocation();
   const isTripPage = pathname.startsWith('/trips/');
 
+  useModalEscape(isOpen, onClose);
+
   return (
     <>
       {isOpen && <div className="sidebar-backdrop" onClick={onClose} aria-hidden="true" />}
 
       <aside className={`sidebar ${isOpen ? 'sidebar--open' : ''}`} aria-label="Primary navigation">
         <div className="sidebar-top">
-          <div className="brand">
-            <div className="brand-mark" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="9" />
-                <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
-              </svg>
+          <div className="sidebar-brand-row">
+            <div className="brand">
+              <div className="brand-mark" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="9" />
+                  <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
+                </svg>
+              </div>
+              <div>
+                <div className="brand-name">Transplit</div>
+                <div className="brand-tagline">Travel together. Split smarter.</div>
+              </div>
             </div>
-            <div>
-              <div className="brand-name">Transplit</div>
-              <div className="brand-tagline">Travel together. Split smarter.</div>
-            </div>
+
+            <button
+              type="button"
+              className="sidebar-close-btn"
+              onClick={onClose}
+              aria-label="Close navigation menu"
+            >
+              ×
+            </button>
           </div>
 
           <nav className="sidebar-nav">
@@ -81,6 +95,8 @@ function Sidebar({ isOpen, onClose }) {
                 onClose();
               }}
               className="nav-item"
+              aria-disabled="true"
+              title="Settings coming soon"
             >
               <NavIcon id="settings" />
               <span>Settings</span>

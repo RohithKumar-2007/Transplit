@@ -6,6 +6,7 @@ import {
 } from '../utils/expenseHelpers';
 import { formatCurrency } from '../utils/currencyUtils';
 import { formatLongIndianDate, getParticipantInitials } from '../utils/tripHelpers';
+import { useModalEscape } from '../utils/useModalEscape';
 import '../styles/expenseHistory.css';
 import '../styles/itemizedBillForm.css';
 import '../styles/modal.css';
@@ -123,6 +124,8 @@ function CategoryIcon({ category }) {
 }
 
 function ExpenseDetailModal({ expense, participantNameById, onClose }) {
+  useModalEscape(Boolean(expense), onClose);
+
   if (!expense) {
     return null;
   }

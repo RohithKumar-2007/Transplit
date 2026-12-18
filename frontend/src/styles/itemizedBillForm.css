@@ -12,6 +12,10 @@
 }
 
 .btn-add-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
   padding: 7px 13px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--color-forest-800);
@@ -70,7 +74,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px 8px;
 }
 
 .btn-select-all-link {
@@ -118,6 +123,7 @@
   font-size: 0.78rem;
   color: var(--color-forest-800);
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .itemized-summary-totals {
@@ -179,7 +185,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 8px 10px;
 }
 
 .itemized-expand-meta {
@@ -188,7 +195,7 @@
 }
 
 .btn-expand-items {
-  padding: 4px 10px;
+  padding: 5px 10px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--color-border);
   background-color: var(--color-forest-50);
@@ -243,12 +250,14 @@
   font-size: 0.9rem;
   font-weight: 700;
   color: var(--color-forest-900);
+  overflow-wrap: anywhere;
 }
 
 .itemized-detail-total {
   font-size: 0.92rem;
   font-weight: 700;
   color: var(--color-forest-800);
+  flex-shrink: 0;
 }
 
 .itemized-detail-pricing {
@@ -260,6 +269,7 @@
   font-size: 0.8rem;
   font-weight: 600;
   color: var(--color-forest-800);
+  overflow-wrap: anywhere;
 }
 
 /* TripDetails Header Actions */
@@ -271,7 +281,11 @@
 }
 
 .btn-outline-forest {
-  padding: 10px 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 9px 16px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--color-forest-800);
   background-color: var(--color-forest-50);
@@ -279,6 +293,7 @@
   font-family: inherit;
   font-size: 0.9rem;
   font-weight: 600;
+  line-height: 1.25;
   cursor: pointer;
   transition: background-color 0.15s ease;
 }
@@ -297,5 +312,22 @@
   .itemized-inline-panel {
     padding-left: 14px;
     padding-right: 14px;
+  }
+}
+
+@media (max-width: 479px) {
+  .details-header-actions {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .details-header-actions .btn-outline-forest,
+  .details-header-actions .btn-primary {
+    width: 100%;
+  }
+
+  .itemized-item-card {
+    padding: 12px;
   }
 }

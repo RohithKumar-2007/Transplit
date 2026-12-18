@@ -5,6 +5,7 @@ import {
   PAYMENT_METHODS,
   validateRepaymentForm,
 } from '../utils/repaymentCalculations';
+import { useModalEscape } from '../utils/useModalEscape';
 import '../styles/modal.css';
 import '../styles/repayment.css';
 
@@ -35,6 +36,8 @@ function RepaymentForm({
   const [fieldErrors, setFieldErrors] = useState({});
   const [submitError, setSubmitError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useModalEscape(true, () => !isSubmitting && onClose(), isSubmitting);
 
   const selectedTracker = useMemo(
     () =>

@@ -1,6 +1,6 @@
 import { useLocation } from 'react-router-dom';
 
-function Topbar({ onMenuToggle }) {
+function Topbar({ isMenuOpen = false, onMenuToggle }) {
   const { pathname } = useLocation();
   const isTripPage = pathname.startsWith('/trips/');
 
@@ -11,7 +11,8 @@ function Topbar({ onMenuToggle }) {
           type="button"
           className="mobile-menu-btn"
           onClick={onMenuToggle}
-          aria-label="Open navigation menu"
+          aria-expanded={isMenuOpen}
+          aria-label={isMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
         >
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
             <line x1="4" y1="6" x2="20" y2="6" />
