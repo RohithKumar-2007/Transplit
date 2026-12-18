@@ -1,5 +1,5 @@
 import { rupeesToPaise } from './currencyUtils.js';
-import { formatLongIndianDate } from './tripHelpers.js';
+import { formatLongIndianDate, isValidDateInput } from './tripHelpers.js';
 
 export { rupeesToPaise };
 
@@ -23,19 +23,6 @@ export function getTodayDateInputValue() {
   const month = String(now.getMonth() + 1).padStart(2, '0');
   const day = String(now.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
-}
-
-function isValidDateInput(dateString) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateString)) {
-    return false;
-  }
-  const [year, month, day] = dateString.split('-').map(Number);
-  const parsed = new Date(Date.UTC(year, month - 1, day));
-  return (
-    parsed.getUTCFullYear() === year &&
-    parsed.getUTCMonth() === month - 1 &&
-    parsed.getUTCDate() === day
-  );
 }
 
 /**

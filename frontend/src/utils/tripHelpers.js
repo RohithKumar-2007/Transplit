@@ -98,6 +98,22 @@ export function formatLongIndianDate(dateValue) {
 }
 
 /**
+ * Validate a strict YYYY-MM-DD calendar date string without timezone or month rollover bugs.
+ */
+export function isValidDateInput(dateString) {
+  if (typeof dateString !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(dateString)) {
+    return false;
+  }
+  const [year, month, day] = dateString.split('-').map(Number);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  return (
+    parsed.getUTCFullYear() === year &&
+    parsed.getUTCMonth() === month - 1 &&
+    parsed.getUTCDate() === day
+  );
+}
+
+/**
  * Derive 1-2 uppercase initials from a participant's name.
  */
 export function getParticipantInitials(name) {

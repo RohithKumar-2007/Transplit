@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const Expense = require('../models/Expense');
+const Repayment = require('../models/Repayment');
 const Trip = require('../models/Trip');
 
 const ALLOWED_CATEGORIES = ['Food', 'Travel', 'Stay', 'Shopping', 'Activities', 'Other'];
@@ -237,7 +238,7 @@ const validateSubmittedSplits = ({ amountPaise, splitType, splits, tripParticipa
       return 'Duplicate participants are not allowed in splits';
     }
 
-    if (!Number.isInteger(split.amountPaise) || split.amountPaise < 0) {
+    if (!Number.isSafeInteger(split.amountPaise) || split.amountPaise < 0) {
       return 'Every split amount must be a non-negative integer in paise';
     }
 
@@ -338,7 +339,12 @@ const createExpense = async (req, res) => {
       });
     }
 
-    if (expenseDate !== undefined && Number.isNaN(new Date(expenseDate).getTime())) {
+    if (
+      expenseDate !== undefined &&
+      (expenseDate === null ||
+        typeof expenseDate === 'boolean' ||
+        Number.isNaN(new Date(expenseDate).getTime()))
+    ) {
       return res.status(400).json({
         success: false,
         message: 'Invalid expense date',
@@ -528,6 +534,14 @@ const deleteExpense = async (req, res) => {
       return res.status(404).json({
         success: false,
         message: 'Trip not found',
+      });
+    }
+
+    const hasRepayments = await Repayment.exists({ tripId });
+    if (hasRepayments) {
+      return res.status(409).json({
+        success: false,
+        message: 'Cannot delete an expense after repayments have been recorded for this trip',
       });
     }
 

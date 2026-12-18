@@ -253,6 +253,9 @@ const createRepayment = async (req, res) => {
 
     let parsedPaidAt;
     if (paidAt !== undefined) {
+      if (paidAt === null || typeof paidAt === 'boolean') {
+        return res.status(400).json({ success: false, message: 'Invalid payment date' });
+      }
       parsedPaidAt = new Date(paidAt);
       if (Number.isNaN(parsedPaidAt.getTime())) {
         return res.status(400).json({ success: false, message: 'Invalid payment date' });

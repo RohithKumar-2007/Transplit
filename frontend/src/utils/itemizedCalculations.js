@@ -1,5 +1,6 @@
 import { rupeesToPaise, validatePaise } from './currencyUtils.js';
 import { calculateEqualSplit, calculateSubsetSplit } from './splitCalculations.js';
+import { isValidDateInput } from './tripHelpers.js';
 
 export const GST_RATES = [0, 5, 12, 18, 28];
 
@@ -216,7 +217,7 @@ export function validateItemizedBillForm({
     errors.paidBy = 'Please select who paid the bill.';
   }
 
-  if (!expenseDate || !/^\d{4}-\d{2}-\d{2}$/.test(expenseDate)) {
+  if (!expenseDate || !isValidDateInput(expenseDate)) {
     errors.expenseDate = 'Select a valid bill date.';
   }
 

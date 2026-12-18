@@ -1,4 +1,6 @@
 const mongoose = require('mongoose');
+const Expense = require('../models/Expense');
+const Repayment = require('../models/Repayment');
 const Trip = require('../models/Trip');
 
 /**
@@ -32,7 +34,14 @@ const createTrip = async (req, res) => {
   try {
     const { name, destination, startDate, endDate, description, participants } = req.body || {};
 
-    if (!name || !destination || !startDate || !endDate) {
+    if (
+      typeof name !== 'string' ||
+      name.trim().length === 0 ||
+      typeof destination !== 'string' ||
+      destination.trim().length === 0 ||
+      !startDate ||
+      !endDate
+    ) {
       return res.status(400).json({
         success: false,
         message: 'Name, destination, startDate, and endDate are required',
@@ -47,20 +56,29 @@ const createTrip = async (req, res) => {
         });
       }
 
-      const hasInvalidParticipant = participants.some(
-        (participant) =>
+      const seenNames = new Set();
+      for (const participant of participants) {
+        if (
           !participant ||
           typeof participant !== 'object' ||
           Array.isArray(participant) ||
           typeof participant.name !== 'string' ||
           participant.name.trim().length === 0
-      );
+        ) {
+          return res.status(400).json({
+            success: false,
+            message: 'Each participant must be an object with a non-empty name',
+          });
+        }
 
-      if (hasInvalidParticipant) {
-        return res.status(400).json({
-          success: false,
-          message: 'Each participant must be an object with a non-empty name',
-        });
+        const normalizedName = participant.name.trim().toLowerCase();
+        if (seenNames.has(normalizedName)) {
+          return res.status(409).json({
+            success: false,
+            message: 'Duplicate participant names are not allowed in a trip',
+          });
+        }
+        seenNames.add(normalizedName);
       }
     }
 
@@ -220,6 +238,28 @@ const removeParticipant = async (req, res) => {
       return res.status(404).json({
         success: false,
         message: 'Participant not found in this trip',
+      });
+    }
+
+    const [referencedInExpense, referencedInRepayment] = await Promise.all([
+      Expense.exists({
+        tripId: id,
+        $or: [
+          { paidBy: participantId },
+          { 'splits.participantId': participantId },
+          { 'items.participantIds': participantId },
+        ],
+      }),
+      Repayment.exists({
+        tripId: id,
+        $or: [{ fromParticipantId: participantId }, { toParticipantId: participantId }],
+      }),
+    ]);
+
+    if (referencedInExpense || referencedInRepayment) {
+      return res.status(409).json({
+        success: false,
+        message: 'Cannot remove a participant who is already part of saved expenses or repayments',
       });
     }
 
