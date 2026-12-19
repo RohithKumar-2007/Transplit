@@ -49,6 +49,14 @@ describe('Trip Management & Participant APIs', () => {
     });
     assert.strictEqual(invalidDateRes.status, 400);
 
+    const rolloverDateRes = await requestJson(baseUrl, 'POST', '/api/trips', {
+      name: 'Feb 31 Trip',
+      destination: 'Goa',
+      startDate: '2026-02-31',
+      endDate: '2026-03-05',
+    });
+    assert.strictEqual(rolloverDateRes.status, 400);
+
     const reversedDatesRes = await requestJson(baseUrl, 'POST', '/api/trips', {
       name: 'Reversed Trip',
       destination: 'Goa',
@@ -114,5 +122,26 @@ describe('Trip Management & Participant APIs', () => {
     const t1After = await requestJson(baseUrl, 'GET', `/api/trips/${tripId}`);
     assert.strictEqual(t1After.body.data.participants.length, 1);
     assert.strictEqual(t1After.body.data.participants[0].name, 'Aarav');
+
+    // 6. Verify aggregated totalExpensesPaise & expenseCount in GET /api/trips
+    const aaravId = t1After.body.data.participants[0]._id;
+    const expCreate = await requestJson(baseUrl, 'POST', `/api/trips/${tripId}/expenses`, {
+      title: 'Bus Ticket',
+      amountPaise: 45000,
+      paidBy: aaravId,
+      splitType: 'equal',
+      category: 'Travel',
+      expenseDate: '2026-12-21',
+      splits: [{ participantId: aaravId, amountPaise: 45000 }],
+    });
+    assert.strictEqual(expCreate.status, 201);
+
+    const allTripsWithSums = await requestJson(baseUrl, 'GET', '/api/trips');
+    const enrichedT1 = allTripsWithSums.body.data.find((t) => t._id === tripId);
+    const enrichedT2 = allTripsWithSums.body.data.find((t) => t._id === trip2Res.body.data._id);
+    assert.strictEqual(enrichedT1.totalExpensesPaise, 45000);
+    assert.strictEqual(enrichedT1.expenseCount, 1);
+    assert.strictEqual(enrichedT2.totalExpensesPaise, 0);
+    assert.strictEqual(enrichedT2.expenseCount, 0);
   });
 });

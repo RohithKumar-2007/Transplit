@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   calculateNetBalances,
-  calculateSettlements,
+  calculateSettlementPlan,
   calculateTotalPaid,
   calculateTotalShares,
   verifyNetBalancesConsistency,
@@ -82,7 +82,8 @@ function BalanceDashboard({
       const paidTotals = calculateTotalPaid(participants, expenses, tripId);
       const shareTotals = calculateTotalShares(participants, expenses, tripId);
       const netBalances = calculateNetBalances(participants, expenses, tripId);
-      const settlements = calculateSettlements(netBalances);
+      const settlementPlan = calculateSettlementPlan(netBalances);
+      const { settlements, strategy: settlementStrategy, exactParticipantLimit } = settlementPlan;
 
       let totalExpenditurePaise = 0;
       for (const expense of expenses) {
@@ -133,17 +134,29 @@ function BalanceDashboard({
         throw new Error('Settlement totals failed consistency verification.');
       }
 
-      const repaymentTracking = buildSettlementTrackers(
-        settlements,
-        Array.isArray(repayments) ? repayments : [],
-        tripId
-      );
+      const repaymentTracking =
+        repaymentsLoading || repaymentsError
+          ? {
+              trackers: [],
+              totalOriginalPaise: totalOutgoingPaise,
+              totalRepaidPaise: 0,
+              totalRemainingPaise: totalOutgoingPaise,
+              pendingCount: settlements.length,
+              allCompleted: false,
+            }
+          : buildSettlementTrackers(
+              settlements,
+              Array.isArray(repayments) ? repayments : [],
+              tripId
+            );
 
       return {
         status: 'ready',
         totalExpenditurePaise,
         netBalances,
         settlements,
+        settlementStrategy,
+        exactParticipantLimit,
         totalOwedPaise,
         totalReceivablePaise,
         totalSettlementPaise: totalOutgoingPaise,
@@ -152,7 +165,7 @@ function BalanceDashboard({
     } catch {
       return { status: 'invalid' };
     }
-  }, [participants, expenses, repayments, tripId, loading, error]);
+  }, [participants, expenses, repayments, repaymentsLoading, repaymentsError, tripId, loading, error]);
 
   const handleOpenRepaymentModal = (pair = null) => {
     setRepaymentConfirmation('');
@@ -199,6 +212,8 @@ function BalanceDashboard({
     totalExpenditurePaise,
     netBalances,
     settlements,
+    settlementStrategy,
+    exactParticipantLimit,
     totalOwedPaise,
     totalReceivablePaise,
     repaymentTracking,
@@ -294,7 +309,7 @@ function BalanceDashboard({
       <div className="balance-subsection">
         <div className="balance-subsection-header">
           <h4 className="balance-subsection-title">Suggested Settlements &amp; Repayments</h4>
-          {settlements.length > 0 && !allCompleted && (
+          {settlements.length > 0 && !repaymentsLoading && !repaymentsError && !allCompleted && (
             <button
               type="button"
               className="btn-record-repayment"
@@ -332,19 +347,44 @@ function BalanceDashboard({
 
           <div className="settlement-summary-item">
             <span className="settlement-summary-label">Total Repaid</span>
-            <span className="settlement-summary-value">{formatCurrency(totalRepaidPaise)}</span>
+            <span className="settlement-summary-value">
+              {repaymentsLoading || repaymentsError ? '—' : formatCurrency(totalRepaidPaise)}
+            </span>
           </div>
 
           <div className="settlement-summary-item">
             <span className="settlement-summary-label">Remaining Balance</span>
-            <span className="settlement-summary-value">{formatCurrency(totalRemainingPaise)}</span>
+            <span className="settlement-summary-value">
+              {repaymentsLoading || repaymentsError ? '—' : formatCurrency(totalRemainingPaise)}
+            </span>
           </div>
         </div>
+
+        {settlements.length > 0 && settlementStrategy === 'greedy_fallback' && (
+          <p className="state-description" role="note">
+            Heuristic settlement plan applied because more than {exactParticipantLimit} unmatched balances are active; all balances still settle to ₹0.00.
+          </p>
+        )}
 
         {settlements.length === 0 ? (
           <div className="balance-settled-banner" role="status">
             <span className="balance-settled-icon" aria-hidden="true">✓</span>
             <p className="balance-settled-text">Everyone is settled!</p>
+          </div>
+        ) : repaymentsLoading ? (
+          <div className="balance-empty-state" role="status" aria-live="polite">
+            <div className="loading-spinner" aria-hidden="true" />
+            <p className="state-title">Loading settlement repayment status...</p>
+          </div>
+        ) : repaymentsError ? (
+          <div className="balance-error-state" role="alert">
+            <p className="state-title">Unable to verify repayment status.</p>
+            <p className="state-description">{repaymentsError}</p>
+            {onRetryRepayments && (
+              <button type="button" className="btn-secondary" onClick={onRetryRepayments}>
+                Retry
+              </button>
+            )}
           </div>
         ) : (
           <>

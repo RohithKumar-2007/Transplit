@@ -10,18 +10,22 @@ function TripCard({ id, name, destination, startDate, endDate, participants = []
   return (
     <article className="trip-card">
       <div className="trip-card-banner">
-        <span className="trip-card-destination">
+        <Link to={`/trips/${id}`} className="trip-card-destination-link">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
             <circle cx="12" cy="10" r="3" />
           </svg>
-          {destination}
-        </span>
+          <span>{destination}</span>
+        </Link>
         <span className={statusClass}>{status}</span>
       </div>
 
       <div className="trip-card-body">
-        <h3 className="trip-card-title">{name}</h3>
+        <h3 className="trip-card-title">
+          <Link to={`/trips/${id}`} className="trip-card-title-link">
+            {name}
+          </Link>
+        </h3>
 
         <div className="trip-meta-list">
           <div className="trip-meta-item">

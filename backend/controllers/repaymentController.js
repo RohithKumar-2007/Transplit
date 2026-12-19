@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const Expense = require('../models/Expense');
 const Repayment = require('../models/Repayment');
 const Trip = require('../models/Trip');
+const { solveMinimumSettlements } = require('../utils/settlementPlanner');
 
 const { ALLOWED_PAYMENT_METHODS } = Repayment;
 
@@ -59,21 +60,7 @@ const createHttpError = (statusCode, message) => {
 };
 
 /**
- * Deterministic comparator matching frontend calculateSettlements() ordering.
- */
-function compareOutstandingDescending(a, b) {
-  if (b.remainingPaise !== a.remainingPaise) {
-    return b.remainingPaise > a.remainingPaise ? 1 : -1;
-  }
-  const nameCompare = a.name.localeCompare(b.name);
-  if (nameCompare !== 0) {
-    return nameCompare;
-  }
-  return a.participantId.localeCompare(b.participantId);
-}
-
-/**
- * Compute authoritative greedy two-pointer settlement instructions for a trip
+ * Compute authoritative settlement instructions for a trip
  * directly from saved Trip participants and MongoDB Expense records.
  */
 function computeAuthoritativeSettlements(participants, expenses) {
@@ -118,32 +105,7 @@ function computeAuthoritativeSettlements(participants, expenses) {
     }
   }
 
-  creditors.sort(compareOutstandingDescending);
-  debtors.sort(compareOutstandingDescending);
-
-  const settlements = [];
-  let debtorIdx = 0;
-  let creditorIdx = 0;
-
-  while (debtorIdx < debtors.length && creditorIdx < creditors.length) {
-    const debtor = debtors[debtorIdx];
-    const creditor = creditors[creditorIdx];
-    const amountPaise = Math.min(debtor.remainingPaise, creditor.remainingPaise);
-
-    settlements.push({
-      fromParticipantId: debtor.participantId,
-      toParticipantId: creditor.participantId,
-      amountPaise,
-    });
-
-    debtor.remainingPaise -= amountPaise;
-    creditor.remainingPaise -= amountPaise;
-
-    if (debtor.remainingPaise === 0) debtorIdx += 1;
-    if (creditor.remainingPaise === 0) creditorIdx += 1;
-  }
-
-  return settlements;
+  return solveMinimumSettlements(creditors, debtors);
 }
 
 /**

@@ -2,9 +2,11 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   calculateNetBalances,
+  calculateSettlementPlan,
   calculateSettlements,
   calculateTotalPaid,
   calculateTotalShares,
+  EXACT_SETTLEMENT_PARTICIPANT_LIMIT,
   verifyNetBalancesConsistency,
   verifySettlementsResult,
 } from '../balanceCalculations.js';
@@ -166,5 +168,58 @@ describe('balanceCalculations and settlements', () => {
     ];
     const s5 = calculateSettlements(b5);
     verifySettlementsResult(b5, s5);
+  });
+
+  it('finds exact minimum transfers where greedy two-pointer is suboptimal', () => {
+    // Counterexample 1: 1-to-1 pair + 3-subset -> optimal 3 transfers (greedy takes 4)
+    const balancesWithPair = [
+      { participantId: '65a000000000000000000101', name: 'P1', netBalancePaise: -50000 },
+      { participantId: '65a000000000000000000102', name: 'P2', netBalancePaise: -40000 },
+      { participantId: '65a000000000000000000103', name: 'P3', netBalancePaise: -10000 },
+      { participantId: '65a000000000000000000104', name: 'P4', netBalancePaise: 60000 },
+      { participantId: '65a000000000000000000105', name: 'P5', netBalancePaise: 40000 },
+    ];
+    const plan1 = calculateSettlementPlan(balancesWithPair);
+    assert.strictEqual(plan1.strategy, 'exact_minimum');
+    assert.strictEqual(plan1.settlements.length, 3);
+    verifySettlementsResult(balancesWithPair, plan1.settlements);
+
+    // Counterexample 2: No opposite pairs exist; partitions into two 3-person zero-sum subsets -> 4 transfers (greedy takes 5)
+    const balancesNoPairs = [
+      { participantId: '65a000000000000000000201', name: 'D1', netBalancePaise: -50000 },
+      { participantId: '65a000000000000000000202', name: 'D2', netBalancePaise: -35000 },
+      { participantId: '65a000000000000000000203', name: 'D3', netBalancePaise: -25000 },
+      { participantId: '65a000000000000000000204', name: 'D4', netBalancePaise: -20000 },
+      { participantId: '65a000000000000000000205', name: 'C1', netBalancePaise: 70000 },
+      { participantId: '65a000000000000000000206', name: 'C2', netBalancePaise: 60000 },
+    ];
+    const plan2 = calculateSettlementPlan(balancesNoPairs);
+    assert.strictEqual(plan2.strategy, 'exact_minimum');
+    assert.strictEqual(plan2.settlements.length, 4);
+    verifySettlementsResult(balancesNoPairs, plan2.settlements);
+  });
+
+  it('falls back deterministically when unmatched balances exceed exact optimization limit', () => {
+    const largeBalances = [];
+    let runningDebt = 0;
+    for (let i = 1; i <= EXACT_SETTLEMENT_PARTICIPANT_LIMIT + 1; i += 1) {
+      const debtPaise = i * 101; // prime-ish distinct amounts with zero 1-to-1 pair match against single creditor
+      runningDebt += debtPaise;
+      largeBalances.push({
+        participantId: `65a0000000000000000003${String(i).padStart(2, '0')}`,
+        name: `Debtor${i}`,
+        netBalancePaise: -debtPaise,
+      });
+    }
+    largeBalances.push({
+      participantId: '65a000000000000000000399',
+      name: 'CreditorMain',
+      netBalancePaise: runningDebt,
+    });
+
+    const largePlan = calculateSettlementPlan(largeBalances);
+    assert.strictEqual(largePlan.strategy, 'greedy_fallback');
+    assert.strictEqual(largePlan.settlements.length, EXACT_SETTLEMENT_PARTICIPANT_LIMIT + 1);
+    verifySettlementsResult(largeBalances, largePlan.settlements);
   });
 });

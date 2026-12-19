@@ -20,25 +20,49 @@ describe('splitCalculations', () => {
     ]);
   });
 
-  it('distributes remainder paise deterministically for ₹100 among 3 (₹33.34, ₹33.33, ₹33.33)', () => {
-    const splits = calculateEqualSplit(10000, [aarav, bhavya, charan]);
+  it('distributes remainder paise deterministically for ₹1,000 among 3 (₹333.34, ₹333.33, ₹333.33)', () => {
+    const splits = calculateEqualSplit(100000, [aarav, bhavya, charan]);
     assert.deepStrictEqual(splits, [
-      { participantId: aarav, amountPaise: 3334 },
-      { participantId: bhavya, amountPaise: 3333 },
-      { participantId: charan, amountPaise: 3333 },
+      { participantId: aarav, amountPaise: 33334 },
+      { participantId: bhavya, amountPaise: 33333 },
+      { participantId: charan, amountPaise: 33333 },
     ]);
     assert.strictEqual(
       splits.reduce((sum, s) => sum + s.amountPaise, 0),
-      10000
+      100000
     );
   });
 
-  it('divides ₹900 among 2 selected participants in subset split (₹450 each)', () => {
-    const splits = calculateSubsetSplit(90000, [bhavya, charan], [aarav, bhavya, charan, diya]);
+  it('divides ₹900 among 3 of 4 selected participants in subset split (₹300 each, 4th excluded)', () => {
+    const splits = calculateSubsetSplit(
+      90000,
+      [bhavya, charan, diya],
+      [aarav, bhavya, charan, diya]
+    );
     assert.deepStrictEqual(splits, [
-      { participantId: bhavya, amountPaise: 45000 },
-      { participantId: charan, amountPaise: 45000 },
+      { participantId: bhavya, amountPaise: 30000 },
+      { participantId: charan, amountPaise: 30000 },
+      { participantId: diya, amountPaise: 30000 },
     ]);
+    assert.strictEqual(
+      splits.some((s) => s.participantId === aarav),
+      false
+    );
+  });
+
+  it('supports smallest ₹0.01 (1 paisa) and 5+ participants cleanly', () => {
+    const fifth = '65a000000000000000000005';
+    const onePaisa = calculateEqualSplit(1, [aarav, bhavya]);
+    assert.deepStrictEqual(onePaisa, [
+      { participantId: aarav, amountPaise: 1 },
+      { participantId: bhavya, amountPaise: 0 },
+    ]);
+
+    const fiveWay = calculateEqualSplit(10003, [aarav, bhavya, charan, diya, fifth]);
+    assert.deepStrictEqual(
+      fiveWay.map((s) => s.amountPaise),
+      [2001, 2001, 2001, 2000, 2000]
+    );
   });
 
   it('supports single participant and all participants splits cleanly', () => {

@@ -10,10 +10,24 @@ dotenv.config({ path: path.join(__dirname, '.env') });
 
 const app = express();
 const PORT = process.env.PORT || 5000;
-const allowedOrigin = process.env.CLIENT_URL || 'http://localhost:5173';
+const rawClientUrls = process.env.CLIENT_URL || 'http://localhost:5173';
+const allowedOrigins = rawClientUrls
+  .split(',')
+  .map((origin) => origin.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
 
 app.use((req, res, next) => {
-  res.header('Access-Control-Allow-Origin', allowedOrigin);
+  const requestOrigin = typeof req.headers.origin === 'string'
+    ? req.headers.origin.replace(/\/+$/, '')
+    : '';
+
+  if (requestOrigin && allowedOrigins.includes(requestOrigin)) {
+    res.header('Access-Control-Allow-Origin', requestOrigin);
+    res.header('Vary', 'Origin');
+  } else if (allowedOrigins.length === 1) {
+    res.header('Access-Control-Allow-Origin', allowedOrigins[0]);
+  }
+
   res.header('Access-Control-Allow-Methods', 'GET,POST,DELETE,OPTIONS');
   res.header('Access-Control-Allow-Headers', 'Content-Type');
   if (req.method === 'OPTIONS') {
@@ -37,6 +51,13 @@ app.use((err, req, res, next) => {
 
 app.get('/', (req, res) => {
   res.send('Transplit backend is running!');
+});
+
+app.get('/health', (req, res) => {
+  res.status(200).json({
+    success: true,
+    status: 'ok',
+  });
 });
 
 app.use('/api/trips', tripRoutes);

@@ -29,6 +29,25 @@ const handleControllerError = (res, error, fallbackMessage) => {
   });
 };
 
+/**
+ * Validate strict YYYY-MM-DD calendar strings when provided without rolling invalid dates forward.
+ */
+const isValidDateInput = (value) => {
+  if (value === null || typeof value === 'boolean') {
+    return false;
+  }
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.trim())) {
+    const [year, month, day] = value.trim().split('-').map(Number);
+    const parsed = new Date(Date.UTC(year, month - 1, day));
+    return (
+      parsed.getUTCFullYear() === year &&
+      parsed.getUTCMonth() === month - 1 &&
+      parsed.getUTCDate() === day
+    );
+  }
+  return !Number.isNaN(new Date(value).getTime());
+};
+
 // POST /api/trips
 const createTrip = async (req, res) => {
   try {
@@ -45,6 +64,13 @@ const createTrip = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: 'Name, destination, startDate, and endDate are required',
+      });
+    }
+
+    if (!isValidDateInput(startDate) || !isValidDateInput(endDate)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Start date and end date must be valid calendar dates',
       });
     }
 
@@ -106,12 +132,44 @@ const createTrip = async (req, res) => {
 // GET /api/trips
 const getAllTrips = async (req, res) => {
   try {
-    const trips = await Trip.find().sort({ createdAt: -1 });
+    const [trips, expenseSummaries] = await Promise.all([
+      Trip.find().sort({ createdAt: -1 }).lean(),
+      Expense.aggregate([
+        {
+          $group: {
+            _id: '$tripId',
+            totalExpensesPaise: { $sum: '$amountPaise' },
+            expenseCount: { $sum: 1 },
+          },
+        },
+      ]),
+    ]);
+
+    const summaryByTripId = new Map(
+      expenseSummaries.map((entry) => [
+        String(entry._id),
+        {
+          totalExpensesPaise: Number.isSafeInteger(entry.totalExpensesPaise)
+            ? entry.totalExpensesPaise
+            : 0,
+          expenseCount: Number.isSafeInteger(entry.expenseCount) ? entry.expenseCount : 0,
+        },
+      ])
+    );
+
+    const enrichedTrips = trips.map((trip) => {
+      const summary = summaryByTripId.get(String(trip._id));
+      return {
+        ...trip,
+        totalExpensesPaise: summary ? summary.totalExpensesPaise : 0,
+        expenseCount: summary ? summary.expenseCount : 0,
+      };
+    });
 
     return res.status(200).json({
       success: true,
-      count: trips.length,
-      data: trips,
+      count: enrichedTrips.length,
+      data: enrichedTrips,
     });
   } catch (error) {
     return handleControllerError(res, error, 'Failed to retrieve trips');

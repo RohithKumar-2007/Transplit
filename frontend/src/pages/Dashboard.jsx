@@ -4,6 +4,7 @@ import ParticipantsManager from '../components/ParticipantsManager';
 import SummaryCard from '../components/SummaryCard';
 import TripCard from '../components/TripCard';
 import { fetchTrips } from '../utils/api';
+import { formatCurrency } from '../utils/currencyUtils';
 import { getTripStatus } from '../utils/tripHelpers';
 import '../styles/dashboard.css';
 
@@ -84,13 +85,36 @@ function Dashboard() {
   const upcomingTrips = trips.filter(
     (trip) => getTripStatus(trip.startDate, trip.endDate) === 'Upcoming'
   ).length;
+  const totalExpensesPaise = trips.reduce(
+    (sum, trip) =>
+      sum + (Number.isSafeInteger(trip.totalExpensesPaise) && trip.totalExpensesPaise >= 0
+        ? trip.totalExpensesPaise
+        : 0),
+    0
+  );
+  const totalExpenseCount = trips.reduce(
+    (sum, trip) =>
+      sum + (Number.isSafeInteger(trip.expenseCount) && trip.expenseCount >= 0
+        ? trip.expenseCount
+        : 0),
+    0
+  );
+
+  const handleTotalExpensesClick = () => {
+    const tripsSection = document.getElementById('your-trips-heading');
+    if (tripsSection) {
+      tripsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  const isSummaryUnavailable = loading || Boolean(error);
 
   const summaryStats = [
     {
       id: 'total-trips',
       label: 'Total Trips',
-      value: loading ? '—' : String(totalTrips),
-      hint: 'All trips saved in Transplit',
+      value: isSummaryUnavailable ? '—' : String(totalTrips),
+      hint: error ? 'Unavailable until trips load' : 'All trips saved in Transplit',
       icon: (
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3V6z" />
@@ -102,8 +126,8 @@ function Dashboard() {
     {
       id: 'active-trips',
       label: 'Active Trips',
-      value: loading ? '—' : String(activeTrips),
-      hint: 'Currently in progress',
+      value: isSummaryUnavailable ? '—' : String(activeTrips),
+      hint: error ? 'Unavailable until trips load' : 'Currently in progress',
       icon: (
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <circle cx="12" cy="12" r="9" />
@@ -114,8 +138,8 @@ function Dashboard() {
     {
       id: 'upcoming-trips',
       label: 'Upcoming Trips',
-      value: loading ? '—' : String(upcomingTrips),
-      hint: 'Scheduled ahead',
+      value: isSummaryUnavailable ? '—' : String(upcomingTrips),
+      hint: error ? 'Unavailable until trips load' : 'Scheduled ahead',
       icon: (
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <rect x="3" y="4" width="18" height="18" rx="2" />
@@ -128,8 +152,18 @@ function Dashboard() {
     {
       id: 'total-expenses',
       label: 'Total Expenses',
-      value: 'Coming soon',
-      hint: 'Expense tracking (₹) in upcoming tasks',
+      value: isSummaryUnavailable ? '—' : formatCurrency(totalExpensesPaise),
+      hint: loading
+        ? 'Calculating saved expenses'
+        : error
+          ? 'Unable to load saved expenses'
+          : totalTrips === 0
+            ? 'Across 0 trips'
+            : totalExpenseCount === 1
+              ? 'Across 1 saved expense (click to view trips)'
+              : `Across ${totalExpenseCount} saved expenses (click to view trips)`,
+      onClick: !isSummaryUnavailable && totalTrips > 0 ? handleTotalExpensesClick : undefined,
+      actionLabel: 'Scroll to Your Trips to inspect trip expenses',
       icon: (
         <span className="currency-glyph" aria-hidden="true">₹</span>
       ),
@@ -162,6 +196,8 @@ function Dashboard() {
             value={stat.value}
             hint={stat.hint}
             icon={stat.icon}
+            onClick={stat.onClick}
+            actionLabel={stat.actionLabel}
           />
         ))}
       </section>
