@@ -1,75 +1,53 @@
 import { Link } from 'react-router-dom';
-import { formatIndianDate, getTripStatus } from '../utils/tripHelpers';
+import { formatCurrency } from '../utils/currencyUtils';
 
-function TripCard({ id, name, destination, startDate, endDate, participants = [], onManageFriends }) {
-  const status = getTripStatus(startDate, endDate);
-  const statusClass = `trip-status trip-status--${status.toLowerCase()}`;
+function TripCard({ id, name, destination = '', participants = [], totalExpensesPaise = 0 }) {
+  const trimmedDestination = typeof destination === 'string' ? destination.trim() : '';
   const participantCount = Array.isArray(participants) ? participants.length : 0;
-  const participantLabel = participantCount === 1 ? '1 participant' : `${participantCount} participants`;
+  const participantLabel =
+    participantCount === 1 ? '1 participant' : `${participantCount} participants`;
+  const safeTotalPaise =
+    Number.isSafeInteger(totalExpensesPaise) && totalExpensesPaise >= 0
+      ? totalExpensesPaise
+      : 0;
 
   return (
     <article className="trip-card">
-      <div className="trip-card-banner">
-        <Link to={`/trips/${id}`} className="trip-card-destination-link">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
-            <circle cx="12" cy="10" r="3" />
-          </svg>
-          <span>{destination}</span>
-        </Link>
-        <span className={statusClass}>{status}</span>
-      </div>
-
       <div className="trip-card-body">
-        <h3 className="trip-card-title">
-          <Link to={`/trips/${id}`} className="trip-card-title-link">
-            {name}
-          </Link>
-        </h3>
+        <div className="trip-card-header">
+          <h2 className="trip-card-title">
+            <Link to={`/trips/${id}`} className="trip-card-title-link">
+              {name}
+            </Link>
+          </h2>
 
-        <div className="trip-meta-list">
-          <div className="trip-meta-item">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <rect x="3" y="4" width="18" height="18" rx="2" />
-              <line x1="16" y1="2" x2="16" y2="6" />
-              <line x1="8" y1="2" x2="8" y2="6" />
-              <line x1="3" y1="10" x2="21" y2="10" />
-            </svg>
-            <span>Start: {formatIndianDate(startDate)}</span>
+          {trimmedDestination && (
+            <p className="trip-card-destination">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                <circle cx="12" cy="10" r="3" />
+              </svg>
+              <span>{trimmedDestination}</span>
+            </p>
+          )}
+        </div>
+
+        <div className="trip-card-stats">
+          <div className="trip-card-stat">
+            <span className="trip-card-stat-label">Participants</span>
+            <span className="trip-card-stat-value">{participantLabel}</span>
           </div>
 
-          <div className="trip-meta-item">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <rect x="3" y="4" width="18" height="18" rx="2" />
-              <line x1="16" y1="2" x2="16" y2="6" />
-              <line x1="8" y1="2" x2="8" y2="6" />
-              <line x1="3" y1="10" x2="21" y2="10" />
-            </svg>
-            <span>End: {formatIndianDate(endDate)}</span>
-          </div>
-
-          <div className="trip-meta-item">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-              <circle cx="9" cy="7" r="4" />
-              <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-              <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-            </svg>
-            <span>{participantLabel}</span>
+          <div className="trip-card-stat">
+            <span className="trip-card-stat-label">Total expenses</span>
+            <span className="trip-card-stat-value">{formatCurrency(safeTotalPaise)}</span>
           </div>
         </div>
 
         <div className="trip-card-footer">
-          <Link to={`/trips/${id}`} className="btn-view-details">
-            View Details
+          <Link to={`/trips/${id}`} className="btn-view-trip">
+            View Trip
           </Link>
-          <button
-            type="button"
-            className="btn-manage-friends"
-            onClick={onManageFriends}
-          >
-            Manage Friends
-          </button>
         </div>
       </div>
     </article>

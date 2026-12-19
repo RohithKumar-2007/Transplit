@@ -4,6 +4,12 @@ const ALLOWED_PAYMENT_METHODS = ['UPI', 'Cash', 'Bank Transfer', 'Other'];
 
 const repaymentSchema = new mongoose.Schema(
   {
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+      index: true,
+    },
     tripId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Trip',

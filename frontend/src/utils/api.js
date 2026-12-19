@@ -1,9 +1,31 @@
 const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/+$/, '');
 
+let unauthorizedListener = null;
+
+export function setUnauthorizedHandler(handler) {
+  unauthorizedListener = typeof handler === 'function' ? handler : null;
+}
+
 /**
- * Parse a JSON response from the backend and throw a readable error on failure.
+ * Execute an API request with HTTP-only credentials included and normalize errors.
  */
-async function parseApiResponse(response, fallbackErrorMessage) {
+async function apiRequest(path, { method = 'GET', body, signal, fallbackErrorMessage, skipUnauthorizedEvent = false } = {}) {
+  const options = {
+    method,
+    credentials: 'include',
+  };
+
+  if (signal) {
+    options.signal = signal;
+  }
+
+  if (body !== undefined) {
+    options.headers = { 'Content-Type': 'application/json' };
+    options.body = JSON.stringify(body);
+  }
+
+  const response = await fetch(`${API_BASE_URL}${path}`, options);
+
   let payload = null;
   try {
     payload = await response.json();
@@ -11,118 +33,138 @@ async function parseApiResponse(response, fallbackErrorMessage) {
     throw new Error('Received an invalid response from the backend server.');
   }
 
+  if (response.status === 401 && !skipUnauthorizedEvent && unauthorizedListener) {
+    unauthorizedListener();
+  }
+
   if (!response.ok || !payload?.success) {
-    throw new Error(payload?.message || fallbackErrorMessage);
+    const err = new Error(payload?.message || fallbackErrorMessage || 'Request failed.');
+    err.status = response.status;
+    throw err;
   }
 
   return payload.data;
 }
 
-/**
- * Fetch all trips from the Express backend GET /api/trips endpoint.
- */
+export async function registerUser({ name, email, password, confirmPassword }) {
+  const data = await apiRequest('/api/auth/register', {
+    method: 'POST',
+    body: { name, email, password, confirmPassword },
+    fallbackErrorMessage: 'Unable to create your account.',
+    skipUnauthorizedEvent: true,
+  });
+  return data?.user || null;
+}
+
+export async function loginUser({ email, password }) {
+  const data = await apiRequest('/api/auth/login', {
+    method: 'POST',
+    body: { email, password },
+    fallbackErrorMessage: 'Unable to log in.',
+    skipUnauthorizedEvent: true,
+  });
+  return data?.user || null;
+}
+
+export async function logoutUser() {
+  await apiRequest('/api/auth/logout', {
+    method: 'POST',
+    fallbackErrorMessage: 'Unable to log out cleanly.',
+    skipUnauthorizedEvent: true,
+  });
+}
+
+export async function fetchCurrentUser(signal) {
+  const response = await fetch(`${API_BASE_URL}/api/auth/me`, {
+    method: 'GET',
+    credentials: 'include',
+    signal,
+  });
+
+  if (response.status === 401) {
+    return null;
+  }
+
+  let payload = null;
+  try {
+    payload = await response.json();
+  } catch {
+    throw new Error('Unable to verify your login session.');
+  }
+
+  if (!response.ok || !payload?.success) {
+    throw new Error(payload?.message || 'Unable to verify your login session.');
+  }
+
+  return payload.data?.user || null;
+}
+
 export async function fetchTrips(signal) {
-  const response = await fetch(`${API_BASE_URL}/api/trips`, { signal });
-  const data = await parseApiResponse(response, 'Unable to load trips from the server.');
+  const data = await apiRequest('/api/trips', {
+    signal,
+    fallbackErrorMessage: 'Unable to load trips from the server.',
+  });
   return Array.isArray(data) ? data : [];
 }
 
-/**
- * Fetch a single trip (including its participants) via GET /api/trips/:id.
- */
 export async function fetchTripById(tripId, signal) {
-  const response = await fetch(`${API_BASE_URL}/api/trips/${tripId}`, { signal });
-  return parseApiResponse(response, 'Unable to load trip participants.');
+  return apiRequest(`/api/trips/${tripId}`, {
+    signal,
+    fallbackErrorMessage: 'Unable to load trip details.',
+  });
 }
 
-/**
- * Create a new trip via POST /api/trips and return the saved trip document.
- */
 export async function createTrip(tripData) {
-  const response = await fetch(`${API_BASE_URL}/api/trips`, {
+  return apiRequest('/api/trips', {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(tripData),
+    body: tripData,
+    fallbackErrorMessage: 'Unable to create trip.',
   });
-
-  return parseApiResponse(response, 'Unable to create trip.');
 }
 
-/**
- * Add a participant to an existing trip via POST /api/trips/:id/participants.
- */
 export async function addParticipant(tripId, name) {
-  const response = await fetch(`${API_BASE_URL}/api/trips/${tripId}/participants`, {
+  return apiRequest(`/api/trips/${tripId}/participants`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ name }),
+    body: { name },
+    fallbackErrorMessage: 'Unable to add participant.',
   });
-
-  return parseApiResponse(response, 'Unable to add participant.');
 }
 
-/**
- * Remove a participant from a trip via DELETE /api/trips/:id/participants/:participantId.
- */
 export async function removeParticipant(tripId, participantId) {
-  const response = await fetch(
-    `${API_BASE_URL}/api/trips/${tripId}/participants/${participantId}`,
-    {
-      method: 'DELETE',
-    }
-  );
-
-  return parseApiResponse(response, 'Unable to remove participant.');
+  return apiRequest(`/api/trips/${tripId}/participants/${participantId}`, {
+    method: 'DELETE',
+    fallbackErrorMessage: 'Unable to remove participant.',
+  });
 }
 
-/**
- * Create a new expense for a trip via POST /api/trips/:tripId/expenses.
- */
 export async function createExpense(tripId, expenseData) {
-  const response = await fetch(`${API_BASE_URL}/api/trips/${tripId}/expenses`, {
+  return apiRequest(`/api/trips/${tripId}/expenses`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(expenseData),
+    body: expenseData,
+    fallbackErrorMessage: 'Unable to save expense.',
   });
-
-  return parseApiResponse(response, 'Unable to save expense.');
 }
 
-/**
- * Retrieve all expenses belonging to one trip via GET /api/trips/:tripId/expenses.
- */
 export async function getTripExpenses(tripId, signal) {
-  const response = await fetch(`${API_BASE_URL}/api/trips/${tripId}/expenses`, { signal });
-  const data = await parseApiResponse(response, 'Unable to load expenses. Please try again.');
-  return Array.isArray(data) ? data : [];
-}
-
-/**
- * Retrieve all recorded repayments for a trip via GET /api/repayments/trip/:tripId.
- */
-export async function getTripRepayments(tripId, signal) {
-  const response = await fetch(`${API_BASE_URL}/api/repayments/trip/${tripId}`, { signal });
-  const data = await parseApiResponse(response, 'Unable to load repayment history.');
-  return Array.isArray(data) ? data : [];
-}
-
-/**
- * Record a partial or full repayment via POST /api/repayments.
- */
-export async function createRepayment(repaymentData) {
-  const response = await fetch(`${API_BASE_URL}/api/repayments`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(repaymentData),
+  const data = await apiRequest(`/api/trips/${tripId}/expenses`, {
+    signal,
+    fallbackErrorMessage: 'Unable to load expenses. Please try again.',
   });
+  return Array.isArray(data) ? data : [];
+}
 
-  return parseApiResponse(response, 'Unable to record repayment.');
+export async function getTripRepayments(tripId, signal) {
+  const data = await apiRequest(`/api/repayments/trip/${tripId}`, {
+    signal,
+    fallbackErrorMessage: 'Unable to load repayment history.',
+  });
+  return Array.isArray(data) ? data : [];
+}
+
+export async function createRepayment(repaymentData) {
+  return apiRequest('/api/repayments', {
+    method: 'POST',
+    body: repaymentData,
+    fallbackErrorMessage: 'Unable to record repayment.',
+  });
 }

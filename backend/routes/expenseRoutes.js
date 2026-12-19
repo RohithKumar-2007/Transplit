@@ -1,4 +1,5 @@
 const express = require('express');
+const { requireAuth } = require('../middleware/authMiddleware');
 const {
   createExpense,
   getTripExpenses,
@@ -7,6 +8,8 @@ const {
 } = require('../controllers/expenseController');
 
 const router = express.Router();
+
+router.use(requireAuth);
 
 router.post('/:tripId/expenses', createExpense);
 router.get('/:tripId/expenses', getTripExpenses);

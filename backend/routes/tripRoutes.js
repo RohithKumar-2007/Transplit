@@ -1,4 +1,5 @@
 const express = require('express');
+const { requireAuth } = require('../middleware/authMiddleware');
 const {
   createTrip,
   getAllTrips,
@@ -8,6 +9,8 @@ const {
 } = require('../controllers/tripController');
 
 const router = express.Router();
+
+router.use(requireAuth);
 
 router.post('/', createTrip);
 router.get('/', getAllTrips);

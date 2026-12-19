@@ -2,6 +2,7 @@ const { after, before, describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const {
   closeTestServer,
+  createAuthenticatedUser,
   requestJson,
   startTestServer,
 } = require('./testHelper');
@@ -9,15 +10,21 @@ const {
 describe('Expense Management & Validation APIs', () => {
   let server;
   let baseUrl;
+  let cookie;
   let tripId;
   let aaravId;
   let bhavyaId;
   let charanId;
   let diyaId;
   const createdTripIds = [];
+  const createdUserIds = [];
 
   before(async () => {
     ({ server, baseUrl } = await startTestServer());
+    const auth = await createAuthenticatedUser(baseUrl, { name: 'Expense Suite User' });
+    cookie = auth.cookie;
+    createdUserIds.push(auth.user._id);
+
     const tripRes = await requestJson(baseUrl, 'POST', '/api/trips', {
       name: 'Test Expense Trip',
       destination: 'Bomdila',
@@ -29,14 +36,14 @@ describe('Expense Management & Validation APIs', () => {
         { name: 'Charan' },
         { name: 'Diya' },
       ],
-    });
+    }, { cookie });
     tripId = tripRes.body.data._id;
     createdTripIds.push(tripId);
     [aaravId, bhavyaId, charanId, diyaId] = tripRes.body.data.participants.map((p) => p._id);
   });
 
   after(async () => {
-    await closeTestServer(server, createdTripIds);
+    await closeTestServer(server, createdTripIds, createdUserIds);
   });
 
   it('saves equal, subset, remainder, and itemized bills and retrieves them accurately', async () => {
@@ -54,7 +61,7 @@ describe('Expense Management & Validation APIs', () => {
         { participantId: charanId, amountPaise: 10000 },
         { participantId: diyaId, amountPaise: 10000 },
       ],
-    });
+    }, { cookie });
     assert.strictEqual(equalRes.status, 201);
 
     // 2. Subset split (₹900 among 2)
@@ -69,7 +76,7 @@ describe('Expense Management & Validation APIs', () => {
         { participantId: charanId, amountPaise: 45000 },
         { participantId: diyaId, amountPaise: 45000 },
       ],
-    });
+    }, { cookie });
     assert.strictEqual(subsetRes.status, 201);
     const cabExpenseId = subsetRes.body.data._id;
 
@@ -125,30 +132,32 @@ describe('Expense Management & Validation APIs', () => {
         { participantId: charanId, amountPaise: 21200 },
         { participantId: diyaId, amountPaise: 47400 },
       ],
-    });
+    }, { cookie });
     assert.strictEqual(itemizedRes.status, 201);
     assert.strictEqual(itemizedRes.body.data.expenseType, 'itemized');
     assert.strictEqual(itemizedRes.body.data.items.length, 3);
 
     // 4. Retrieve all & single expense
-    const listRes = await requestJson(baseUrl, 'GET', `/api/trips/${tripId}/expenses`);
+    const listRes = await requestJson(baseUrl, 'GET', `/api/trips/${tripId}/expenses`, undefined, { cookie });
     assert.strictEqual(listRes.status, 200);
     assert.strictEqual(listRes.body.count, 3);
 
-    const oneRes = await requestJson(baseUrl, 'GET', `/api/trips/${tripId}/expenses/${cabExpenseId}`);
+    const oneRes = await requestJson(baseUrl, 'GET', `/api/trips/${tripId}/expenses/${cabExpenseId}`, undefined, { cookie });
     assert.strictEqual(oneRes.status, 200);
     assert.strictEqual(oneRes.body.data.title, 'Shared Cab');
 
-    // 5. Block removing participant who is already referenced in expenses (Bug 2 fix)
+    // 5. Block removing participant who is already referenced in expenses
     const blockRemoveRes = await requestJson(
       baseUrl,
       'DELETE',
-      `/api/trips/${tripId}/participants/${aaravId}`
+      `/api/trips/${tripId}/participants/${aaravId}`,
+      undefined,
+      { cookie }
     );
     assert.strictEqual(blockRemoveRes.status, 409);
 
     // 6. Delete expense when no repayments exist
-    const delRes = await requestJson(baseUrl, 'DELETE', `/api/trips/${tripId}/expenses/${cabExpenseId}`);
+    const delRes = await requestJson(baseUrl, 'DELETE', `/api/trips/${tripId}/expenses/${cabExpenseId}`, undefined, { cookie });
     assert.strictEqual(delRes.status, 200);
   });
 
@@ -159,7 +168,7 @@ describe('Expense Management & Validation APIs', () => {
       paidBy: aaravId,
       splitType: 'subset',
       splits: [{ participantId: aaravId, amountPaise: 5000 }],
-    });
+    }, { cookie });
     assert.strictEqual(badSplitSum.status, 400);
 
     const nullDate = await requestJson(baseUrl, 'POST', `/api/trips/${tripId}/expenses`, {
@@ -169,7 +178,7 @@ describe('Expense Management & Validation APIs', () => {
       splitType: 'subset',
       expenseDate: null,
       splits: [{ participantId: aaravId, amountPaise: 1000 }],
-    });
+    }, { cookie });
     assert.strictEqual(nullDate.status, 400);
 
     const badPayer = await requestJson(baseUrl, 'POST', `/api/trips/${tripId}/expenses`, {
@@ -178,7 +187,7 @@ describe('Expense Management & Validation APIs', () => {
       paidBy: '65a000000000000000000999',
       splitType: 'subset',
       splits: [{ participantId: aaravId, amountPaise: 1000 }],
-    });
+    }, { cookie });
     assert.strictEqual(badPayer.status, 400);
 
     const unsafeInt = await requestJson(baseUrl, 'POST', `/api/trips/${tripId}/expenses`, {
@@ -187,7 +196,7 @@ describe('Expense Management & Validation APIs', () => {
       paidBy: aaravId,
       splitType: 'subset',
       splits: [{ participantId: aaravId, amountPaise: 1e20 }],
-    });
+    }, { cookie });
     assert.strictEqual(unsafeInt.status, 400);
   });
 });

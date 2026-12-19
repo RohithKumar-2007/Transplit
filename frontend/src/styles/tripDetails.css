@@ -1,26 +1,25 @@
 .trip-details {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 20px;
 }
 
 .trip-details-nav {
   display: flex;
   align-items: center;
-  justify-content: space-between;
 }
 
 .back-link {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-height: 38px;
-  padding: 8px 14px;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 12px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--color-border);
   background-color: var(--color-surface);
   color: var(--color-forest-900);
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   font-weight: 600;
   text-decoration: none;
   box-shadow: var(--shadow-sm);
@@ -31,52 +30,40 @@
   background-color: var(--color-forest-50);
 }
 
-/* Trip Overview Card */
-.trip-overview-card {
+.back-link:focus-visible {
+  outline: 2px solid var(--color-forest-800);
+  outline-offset: 2px;
+}
+
+/* Simplified Trip Header Card */
+.trip-header-card {
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  overflow: hidden;
   box-shadow: var(--shadow-card);
+  overflow: hidden;
 }
 
-.trip-overview-header {
-  padding: 24px 28px;
-  background-color: var(--color-forest-50);
-  border-bottom: 1px solid var(--color-border-soft);
+.trip-header-top {
+  padding: 22px 24px;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
   flex-wrap: wrap;
+  gap: 16px;
 }
 
-.trip-overview-heading {
+.trip-header-info {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
   flex: 1;
 }
 
-.trip-overview-destination {
-  display: inline-flex;
-  align-items: flex-start;
-  gap: 6px;
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: var(--color-forest-800);
-  overflow-wrap: anywhere;
-}
-
-.trip-overview-destination svg {
-  flex-shrink: 0;
-  margin-top: 3px;
-}
-
-.trip-overview-title {
+.trip-header-title {
   margin: 0;
-  font-size: 1.5rem;
+  font-size: 1.55rem;
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--color-forest-900);
@@ -84,59 +71,178 @@
   overflow-wrap: anywhere;
 }
 
-.trip-overview-body {
-  padding: 24px 28px;
+.trip-header-meta {
   display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.trip-overview-description {
-  margin: 0;
-  font-size: 0.95rem;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  font-size: 0.9rem;
   color: var(--color-text-secondary);
-  line-height: 1.6;
-  overflow-wrap: anywhere;
 }
 
-.trip-overview-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
-}
-
-.overview-stat {
-  padding: 14px 16px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-border-soft);
-  background-color: var(--color-cream-50);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.overview-stat-label {
-  font-size: 0.78rem;
+.trip-header-destination {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-weight: 600;
-  color: var(--color-text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
+  color: var(--color-forest-800);
 }
 
-.overview-stat-value {
-  font-size: 0.98rem;
+.trip-header-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.btn-secondary-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 9px 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-forest-700);
+  background-color: var(--color-surface);
+  color: var(--color-forest-900);
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.btn-secondary-outline:hover {
+  background-color: var(--color-forest-50);
+}
+
+.btn-secondary-outline:focus-visible,
+.btn-friend-manage:focus-visible,
+.trip-tab-btn:focus-visible {
+  outline: 2px solid var(--color-forest-800);
+  outline-offset: 2px;
+}
+
+/* Compact Friends Bar */
+.trip-friends-bar {
+  padding: 14px 24px;
+  background-color: var(--color-forest-50);
+  border-top: 1px solid var(--color-border-soft);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.trip-friends-list {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.trip-friends-label {
+  font-size: 0.84rem;
   font-weight: 700;
   color: var(--color-forest-900);
-  overflow-wrap: anywhere;
+  margin-right: 2px;
 }
 
-/* Detail Sections (Participants, Balances, Expenses) */
+.trip-friends-empty {
+  font-size: 0.86rem;
+  color: var(--color-text-secondary);
+}
+
+.friend-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px 4px 5px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  color: var(--color-text-primary);
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.btn-friend-manage {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-forest-700);
+  background-color: var(--color-surface);
+  color: var(--color-forest-900);
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease;
+}
+
+.btn-friend-manage:hover {
+  background-color: var(--color-forest-100);
+}
+
+/* Two Primary Tabs: Expenses | Balances */
+.trip-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 2px solid var(--color-border);
+  padding-bottom: 0;
+}
+
+.trip-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 20px;
+  border: none;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -2px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-family: inherit;
+  font-size: 0.96rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.trip-tab-btn:hover {
+  color: var(--color-forest-900);
+}
+
+.trip-tab-btn--active {
+  color: var(--color-forest-900);
+  border-bottom-color: var(--color-forest-800);
+  font-weight: 700;
+}
+
+.trip-tab-count {
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-forest-100);
+  color: var(--color-forest-800);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+/* Tab Content Section Card */
 .details-section {
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  padding: 24px 28px;
+  padding: 22px 24px;
   box-shadow: var(--shadow-card);
   display: flex;
   flex-direction: column;
@@ -151,53 +257,15 @@
   gap: 12px 16px;
 }
 
-.details-section-title-group {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.details-count-badge {
-  padding: 4px 10px;
-  border-radius: var(--radius-pill);
-  background-color: var(--color-forest-50);
-  color: var(--color-forest-800);
-  font-size: 0.8rem;
-  font-weight: 600;
-}
-
-.details-participants-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.details-participant-chip {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 14px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-border-soft);
-  background-color: var(--color-cream-50);
-  min-width: 0;
-}
-
-.details-empty-box {
-  padding: 28px 20px;
-  border-radius: var(--radius-md);
-  border: 1px dashed var(--color-border);
-  background-color: var(--color-cream-50);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 10px;
+.section-title {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--color-forest-900);
 }
 
 .expenses-placeholder {
-  padding: 28px 20px;
+  padding: 32px 20px;
   border-radius: var(--radius-md);
   border: 1px dashed var(--color-border);
   background-color: var(--color-cream-50);
@@ -205,20 +273,7 @@
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: 8px;
-}
-
-.expenses-placeholder-icon {
-  width: 42px;
-  height: 42px;
-  border-radius: var(--radius-pill);
-  background-color: var(--color-forest-100);
-  color: var(--color-forest-800);
-  font-size: 1.15rem;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  gap: 10px;
 }
 
 .state-actions {
@@ -239,10 +294,9 @@
   border-radius: var(--radius-sm);
   border: 1px solid var(--color-forest-800);
   background-color: var(--color-forest-800);
-  color: #fbf9f4;
+  color: #f7f4ec;
   font-size: 0.9rem;
   font-weight: 600;
-  line-height: 1.25;
   text-decoration: none;
 }
 
@@ -250,105 +304,54 @@
   background-color: var(--color-forest-900);
 }
 
-/* Saved Expense List */
-.expenses-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.expense-item {
-  padding: 16px 18px;
+/* Kept for Overview Stat Boxes inside ExpenseDetailModal */
+.overview-stat {
+  padding: 12px 14px;
   border-radius: var(--radius-md);
   border: 1px solid var(--color-border-soft);
   background-color: var(--color-cream-50);
-}
-
-.expense-item-main {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 4px;
+  min-width: 0;
 }
 
-.expense-item-top {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
+.overview-stat-label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
 }
 
-.expense-item-title {
-  margin: 0;
-  font-size: 1.02rem;
+.overview-stat-value {
+  font-size: 0.95rem;
   font-weight: 700;
   color: var(--color-forest-900);
+  overflow-wrap: anywhere;
 }
 
-.expense-item-amount {
-  font-size: 1.06rem;
-  font-weight: 700;
-  color: var(--color-forest-800);
-}
-
-.expense-item-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  font-size: 0.86rem;
-  color: var(--color-text-secondary);
-}
-
-.expense-item-details {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
-  font-size: 0.86rem;
-  font-weight: 500;
-  color: var(--color-text-primary);
-}
-
-@media (max-width: 1023px) {
-  .trip-overview-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .details-participants-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 767px) {
-  .trip-overview-header,
-  .trip-overview-body,
+@media (max-width: 639px) {
+  .trip-header-top,
+  .trip-friends-bar,
   .details-section {
-    padding: 18px;
+    padding: 16px;
   }
 
-  .trip-overview-title {
+  .trip-header-title {
     font-size: 1.3rem;
   }
-}
 
-@media (max-width: 479px) {
-  .trip-details {
-    gap: 18px;
+  .trip-header-actions {
+    width: 100%;
   }
 
-  .trip-overview-header,
-  .trip-overview-body,
-  .details-section {
-    padding: 16px 14px;
+  .trip-header-actions > button {
+    flex: 1 1 auto;
   }
 
-  .trip-overview-grid,
-  .details-participants-grid {
-    grid-template-columns: 1fr;
+  .trip-friends-actions,
+  .btn-friend-manage {
+    width: 100%;
   }
 }

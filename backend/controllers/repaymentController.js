@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { isTripOwnedByUser } = require('../middleware/authMiddleware');
 const Expense = require('../models/Expense');
 const Repayment = require('../models/Repayment');
 const Trip = require('../models/Trip');
@@ -234,6 +235,10 @@ const createRepayment = async (req, res) => {
           throw createHttpError(404, 'Trip not found');
         }
 
+        if (!isTripOwnedByUser(trip, req.user._id)) {
+          throw createHttpError(403, 'Access denied: you do not own this trip');
+        }
+
         const participantIds = new Set(trip.participants.map((p) => p._id.toString()));
         if (!participantIds.has(fromId) || !participantIds.has(toId)) {
           throw createHttpError(400, 'Both participants must belong to the selected trip');
@@ -265,6 +270,7 @@ const createRepayment = async (req, res) => {
         }
 
         const repayment = new Repayment({
+          userId: req.user._id,
           tripId: cleanTripId,
           fromParticipantId: fromId,
           toParticipantId: toId,
@@ -324,6 +330,13 @@ const getTripRepayments = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Trip not found' });
     }
 
+    if (!isTripOwnedByUser(trip, req.user._id)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access denied: you do not own this trip',
+      });
+    }
+
     const repayments = await Repayment.find({ tripId }).sort({ paidAt: -1, createdAt: -1 });
 
     return res.status(200).json({
@@ -365,6 +378,13 @@ const getPairRepayments = async (req, res) => {
     const trip = await Trip.findById(tripId);
     if (!trip) {
       return res.status(404).json({ success: false, message: 'Trip not found' });
+    }
+
+    if (!isTripOwnedByUser(trip, req.user._id)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access denied: you do not own this trip',
+      });
     }
 
     const participantIds = new Set(trip.participants.map((p) => p._id.toString()));

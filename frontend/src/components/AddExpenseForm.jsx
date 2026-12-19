@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { createExpense } from '../utils/api';
 import { formatCurrency, rupeesToPaise } from '../utils/currencyUtils';
 import {
-  EXPENSE_CATEGORIES,
   getTodayDateInputValue,
   validateExpenseForm,
 } from '../utils/expenseHelpers';
@@ -30,12 +29,11 @@ function AddExpenseForm({ trip, onClose, onExpenseCreated }) {
 
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState('');
-  const [category, setCategory] = useState('Other');
-  const [expenseDate, setExpenseDate] = useState(getTodayDateInputValue);
-  const [paidBy, setPaidBy] = useState('');
+  const [paidBy, setPaidBy] = useState(
+    tripParticipants.length === 1 ? tripParticipants[0]._id : ''
+  );
   const [splitType, setSplitType] = useState('equal');
   const [selectedParticipantIds, setSelectedParticipantIds] = useState(allParticipantIds);
-  const [notes, setNotes] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
   const [submitError, setSubmitError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -90,7 +88,6 @@ function AddExpenseForm({ trip, onClose, onExpenseCreated }) {
       } else {
         nextSet.add(participantId);
       }
-      // Preserve deterministic trip participant order
       return allParticipantIds.filter((id) => nextSet.has(id));
     });
     clearFieldError('participants');
@@ -113,15 +110,17 @@ function AddExpenseForm({ trip, onClose, onExpenseCreated }) {
     }
 
     const activeSelection = splitType === 'equal' ? allParticipantIds : selectedParticipantIds;
+    const defaultDate = getTodayDateInputValue();
+
     const errors = validateExpenseForm({
       title,
       amount,
-      category,
-      expenseDate,
+      category: 'Other',
+      expenseDate: defaultDate,
       paidBy,
       splitType,
       selectedParticipantIds: activeSelection,
-      notes,
+      notes: '',
       tripParticipants,
     });
 
@@ -145,27 +144,20 @@ function AddExpenseForm({ trip, onClose, onExpenseCreated }) {
       return;
     }
 
-    const expensePayload = {
-      title: title.trim(),
-      amountPaise,
-      paidBy,
-      splitType,
-      category,
-      expenseDate,
-      splits: splitResult.splits,
-    };
-
-    const trimmedNotes = notes.trim();
-    if (trimmedNotes) {
-      expensePayload.notes = trimmedNotes;
-    }
-
     setFieldErrors({});
     setSubmitError('');
     setIsSubmitting(true);
 
     try {
-      const savedExpense = await createExpense(trip._id, expensePayload);
+      const savedExpense = await createExpense(trip._id, {
+        title: title.trim(),
+        amountPaise,
+        paidBy,
+        splitType,
+        category: 'Other',
+        expenseDate: defaultDate,
+        splits: splitResult.splits,
+      });
       onExpenseCreated(savedExpense);
     } catch (err) {
       setSubmitError(err.message || 'Unable to save expense. Please try again.');
@@ -174,13 +166,10 @@ function AddExpenseForm({ trip, onClose, onExpenseCreated }) {
     }
   };
 
-  const activeCount = splitType === 'equal'
-    ? allParticipantIds.length
-    : selectedParticipantIds.length;
-
   const excludedParticipants = splitType === 'subset'
     ? tripParticipants.filter((p) => !selectedParticipantIds.includes(p._id))
     : [];
+  const trimmedDestination = typeof trip?.destination === 'string' ? trip.destination.trim() : '';
 
   return (
     <div
@@ -194,7 +183,8 @@ function AddExpenseForm({ trip, onClose, onExpenseCreated }) {
           <div>
             <h2 id="add-expense-title" className="modal-title">Add Expense</h2>
             <p className="modal-subtitle">
-              {trip?.name} · {trip?.destination}
+              {trip?.name}
+              {trimmedDestination ? ` · ${trimmedDestination}` : ''}
             </p>
           </div>
           <button
@@ -217,13 +207,13 @@ function AddExpenseForm({ trip, onClose, onExpenseCreated }) {
 
           <div className="form-field">
             <label htmlFor="expense-title" className="form-label">
-              Expense Title<span className="required-mark">*</span>
+              Expense description<span className="required-mark">*</span>
             </label>
             <input
               id="expense-title"
               type="text"
               className={`form-input ${fieldErrors.title ? 'form-input--error' : ''}`}
-              placeholder="e.g., Tawang Roadside Momos"
+              placeholder="e.g., Dinner at Mall Road or Taxi fare"
               maxLength={100}
               value={title}
               onChange={(e) => {
@@ -259,49 +249,8 @@ function AddExpenseForm({ trip, onClose, onExpenseCreated }) {
             </div>
 
             <div className="form-field">
-              <label htmlFor="expense-category" className="form-label">
-                Category<span className="required-mark">*</span>
-              </label>
-              <select
-                id="expense-category"
-                className={`form-input ${fieldErrors.category ? 'form-input--error' : ''}`}
-                value={category}
-                onChange={(e) => {
-                  setCategory(e.target.value);
-                  clearFieldError('category');
-                }}
-              >
-                {EXPENSE_CATEGORIES.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
-              {fieldErrors.category && <p className="form-error">{fieldErrors.category}</p>}
-            </div>
-          </div>
-
-          <div className="form-row">
-            <div className="form-field">
-              <label htmlFor="expense-date" className="form-label">
-                Expense Date<span className="required-mark">*</span>
-              </label>
-              <input
-                id="expense-date"
-                type="date"
-                className={`form-input ${fieldErrors.expenseDate ? 'form-input--error' : ''}`}
-                value={expenseDate}
-                onChange={(e) => {
-                  setExpenseDate(e.target.value);
-                  clearFieldError('expenseDate');
-                }}
-              />
-              {fieldErrors.expenseDate && <p className="form-error">{fieldErrors.expenseDate}</p>}
-            </div>
-
-            <div className="form-field">
               <label htmlFor="expense-paid-by" className="form-label">
-                Paid By<span className="required-mark">*</span>
+                Paid by<span className="required-mark">*</span>
               </label>
               <select
                 id="expense-paid-by"
@@ -315,7 +264,7 @@ function AddExpenseForm({ trip, onClose, onExpenseCreated }) {
               >
                 <option value="">
                   {tripParticipants.length === 0
-                    ? 'No participants in this trip'
+                    ? 'Add friends to this trip first'
                     : 'Select who paid'}
                 </option>
                 {tripParticipants.map((participant) => (
@@ -330,9 +279,9 @@ function AddExpenseForm({ trip, onClose, onExpenseCreated }) {
 
           <div className="form-field">
             <span className="form-label">
-              Split Type<span className="required-mark">*</span>
+              Shared by<span className="required-mark">*</span>
             </span>
-            <div className="split-type-grid" role="radiogroup" aria-label="Split Type">
+            <div className="split-type-grid" role="radiogroup" aria-label="Shared by">
               <label
                 className={`split-option ${splitType === 'equal' ? 'split-option--selected' : ''}`}
               >
@@ -344,9 +293,9 @@ function AddExpenseForm({ trip, onClose, onExpenseCreated }) {
                   onChange={() => handleSplitTypeChange('equal')}
                 />
                 <div>
-                  <div className="split-option-title">Equal Split</div>
+                  <div className="split-option-title">Split equally among everyone</div>
                   <div className="split-option-desc">
-                    Divide the expense equally among all trip participants.
+                    Everyone on this trip pays an equal share.
                   </div>
                 </div>
               </label>
@@ -362,9 +311,9 @@ function AddExpenseForm({ trip, onClose, onExpenseCreated }) {
                   onChange={() => handleSplitTypeChange('subset')}
                 />
                 <div>
-                  <div className="split-option-title">Subset Split</div>
+                  <div className="split-option-title">Split among selected participants</div>
                   <div className="split-option-desc">
-                    Divide the expense only among selected participants.
+                    Choose only the friends who shared this cost.
                   </div>
                 </div>
               </label>
@@ -372,91 +321,75 @@ function AddExpenseForm({ trip, onClose, onExpenseCreated }) {
             {fieldErrors.splitType && <p className="form-error">{fieldErrors.splitType}</p>}
           </div>
 
-          <div className="form-field">
-            <div className="form-label-row">
-              <span className="form-label">
-                Participants Sharing Expense<span className="required-mark">*</span>
-              </span>
-              <span className="selected-count-badge">
-                Selected: {activeCount} of {tripParticipants.length} participants
-              </span>
-            </div>
-
-            {tripParticipants.length === 0 ? (
-              <div className="participants-state">
-                <p className="state-description">
-                  No friends added to this trip yet. Add friends via Manage Friends first.
-                </p>
+          {splitType === 'subset' && (
+            <div className="form-field">
+              <div className="form-label-row">
+                <span className="form-label">Select participants</span>
+                <span className="selected-count-badge">
+                  {selectedParticipantIds.length} of {tripParticipants.length} selected
+                </span>
               </div>
-            ) : splitType === 'equal' ? (
-              <div className="equal-participants-box">
-                {tripParticipants.map((participant) => (
-                  <span key={participant._id} className="equal-participant-pill">
-                    <span className="participant-avatar participant-avatar--sm" aria-hidden="true">
-                      {getParticipantInitials(participant.name)}
-                    </span>
-                    <span>{participant.name}</span>
-                  </span>
-                ))}
-              </div>
-            ) : (
-              <div className="subset-participants-grid">
-                {tripParticipants.map((participant) => {
-                  const isChecked = selectedParticipantIds.includes(participant._id);
 
-                  return (
-                    <label
-                      key={participant._id}
-                      className={`subset-checkbox-card ${isChecked ? 'subset-checkbox-card--checked' : ''}`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={isChecked}
-                        onChange={() => handleToggleParticipant(participant._id)}
-                      />
-                      <span className="participant-avatar participant-avatar--sm" aria-hidden="true">
-                        {getParticipantInitials(participant.name)}
-                      </span>
-                      <span className="subset-participant-name">{participant.name}</span>
-                    </label>
-                  );
-                })}
-              </div>
-            )}
-
-            {fieldErrors.participants && <p className="form-error">{fieldErrors.participants}</p>}
-          </div>
-
-          <div className="split-breakdown" aria-label="Split Breakdown">
-            <div className="split-breakdown-header">
-              <div>
-                <h3 className="split-breakdown-title">Split Breakdown</h3>
-                {title.trim() && parsedAmountPaise !== null && (
-                  <p className="split-breakdown-meta">
-                    Expense: {title.trim()} · Total: {formatCurrency(parsedAmountPaise)}
+              {tripParticipants.length === 0 ? (
+                <div className="participants-state">
+                  <p className="state-description">
+                    Add friends to this trip first before choosing participants.
                   </p>
-                )}
-              </div>
+                </div>
+              ) : (
+                <div className="subset-participants-grid">
+                  {tripParticipants.map((participant) => {
+                    const isChecked = selectedParticipantIds.includes(participant._id);
+
+                    return (
+                      <label
+                        key={participant._id}
+                        className={`subset-checkbox-card ${isChecked ? 'subset-checkbox-card--checked' : ''}`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={() => handleToggleParticipant(participant._id)}
+                        />
+                        <span className="participant-avatar participant-avatar--sm" aria-hidden="true">
+                          {getParticipantInitials(participant.name)}
+                        </span>
+                        <span className="subset-participant-name">{participant.name}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
+
+              {fieldErrors.participants && <p className="form-error">{fieldErrors.participants}</p>}
+            </div>
+          )}
+
+          {splitType === 'equal' && fieldErrors.participants && (
+            <p className="form-error">{fieldErrors.participants}</p>
+          )}
+
+          <div className="split-breakdown" aria-label="Calculated shares preview">
+            <div className="split-breakdown-header">
+              <h3 className="split-breakdown-title">Each friend pays</h3>
               {splitResult.splits.length > 0 && (
                 <span className="split-breakdown-badge">
-                  {splitType === 'equal'
-                    ? `Equal (${splitResult.splits.length} ${splitResult.splits.length === 1 ? 'friend' : 'friends'})`
-                    : `Subset (${splitResult.splits.length} of ${tripParticipants.length} selected)`}
+                  {splitResult.splits.length} {splitResult.splits.length === 1 ? 'person' : 'people'}
                 </span>
               )}
             </div>
 
             {tripParticipants.length === 0 ? (
               <p className="split-breakdown-empty">
-                Add friends to this trip to preview the split breakdown.
+                Add friends to this trip to calculate shares.
               </p>
             ) : splitType === 'subset' && selectedParticipantIds.length === 0 ? (
               <p className="split-breakdown-empty">
-                Select at least one participant above to preview the split breakdown.
+                Select at least one participant above to calculate shares.
               </p>
             ) : parsedAmountPaise === null ? (
               <p className="split-breakdown-empty">
-                Enter a valid positive amount above to preview each friend&apos;s share.
+                Enter an amount above to preview each friend&apos;s share.
               </p>
             ) : splitResult.error ? (
               <div className="form-alert" role="alert">
@@ -464,11 +397,6 @@ function AddExpenseForm({ trip, onClose, onExpenseCreated }) {
               </div>
             ) : (
               <>
-                <p className="split-breakdown-meta">
-                  {splitType === 'equal'
-                    ? `Split equally among ${splitResult.splits.length} ${splitResult.splits.length === 1 ? 'friend' : 'friends'}.`
-                    : `Split among ${splitResult.splits.length} selected ${splitResult.splits.length === 1 ? 'participant' : 'participants'}.`}
-                </p>
                 <ul className="split-breakdown-list">
                   {splitResult.splits.map((split) => (
                     <li key={split.participantId} className="split-breakdown-row">
@@ -487,30 +415,11 @@ function AddExpenseForm({ trip, onClose, onExpenseCreated }) {
                   </p>
                 )}
                 <div className="split-breakdown-total">
-                  <span>Total allocated</span>
+                  <span>Total</span>
                   <span>{formatCurrency(splitResult.totalAllocatedPaise)}</span>
                 </div>
               </>
             )}
-          </div>
-
-          <div className="form-field">
-            <div className="form-label-row">
-              <label htmlFor="expense-notes" className="form-label">Notes</label>
-              <span className="form-optional">Optional ({notes.trim().length}/300)</span>
-            </div>
-            <textarea
-              id="expense-notes"
-              className={`form-textarea ${fieldErrors.notes ? 'form-input--error' : ''}`}
-              placeholder="Add any extra details about this expense..."
-              maxLength={300}
-              value={notes}
-              onChange={(e) => {
-                setNotes(e.target.value);
-                clearFieldError('notes');
-              }}
-            />
-            {fieldErrors.notes && <p className="form-error">{fieldErrors.notes}</p>}
           </div>
 
           <div className="form-actions">
@@ -525,7 +434,7 @@ function AddExpenseForm({ trip, onClose, onExpenseCreated }) {
             <button
               type="submit"
               className="btn-primary"
-              disabled={isSubmitting}
+              disabled={isSubmitting || tripParticipants.length === 0}
             >
               {isSubmitting ? 'Saving...' : 'Save Expense'}
             </button>

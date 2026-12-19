@@ -2,6 +2,7 @@ const { after, before, describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const {
   closeTestServer,
+  createAuthenticatedUser,
   requestJson,
   startTestServer,
 } = require('./testHelper');
@@ -9,14 +10,19 @@ const {
 describe('Trip Management & Participant APIs', () => {
   let server;
   let baseUrl;
+  let cookie;
   const createdTripIds = [];
+  const createdUserIds = [];
 
   before(async () => {
     ({ server, baseUrl } = await startTestServer());
+    const auth = await createAuthenticatedUser(baseUrl, { name: 'Trip Suite User' });
+    cookie = auth.cookie;
+    createdUserIds.push(auth.user._id);
   });
 
   after(async () => {
-    await closeTestServer(server, createdTripIds);
+    await closeTestServer(server, createdTripIds, createdUserIds);
   });
 
   it('creates, retrieves, and manages participants cleanly while preventing invalid requests', async () => {
@@ -28,7 +34,7 @@ describe('Trip Management & Participant APIs', () => {
       endDate: '2026-12-25',
       description: 'Winter group trip',
       participants: [{ name: 'Aarav' }],
-    });
+    }, { cookie });
     assert.strictEqual(createRes.status, 201);
     assert.strictEqual(createRes.body.success, true);
     const tripId = createRes.body.data._id;
@@ -38,7 +44,7 @@ describe('Trip Management & Participant APIs', () => {
     assert.strictEqual(JSON.stringify(createRes.body).includes('mongodb+srv://'), false);
 
     // 2. Reject missing fields, invalid date, endDate < startDate, duplicate initial participants
-    const missingRes = await requestJson(baseUrl, 'POST', '/api/trips', { name: 'Incomplete' });
+    const missingRes = await requestJson(baseUrl, 'POST', '/api/trips', { name: 'Incomplete' }, { cookie });
     assert.strictEqual(missingRes.status, 400);
 
     const invalidDateRes = await requestJson(baseUrl, 'POST', '/api/trips', {
@@ -46,7 +52,7 @@ describe('Trip Management & Participant APIs', () => {
       destination: 'Goa',
       startDate: 'not-a-date',
       endDate: '2026-12-25',
-    });
+    }, { cookie });
     assert.strictEqual(invalidDateRes.status, 400);
 
     const rolloverDateRes = await requestJson(baseUrl, 'POST', '/api/trips', {
@@ -54,7 +60,7 @@ describe('Trip Management & Participant APIs', () => {
       destination: 'Goa',
       startDate: '2026-02-31',
       endDate: '2026-03-05',
-    });
+    }, { cookie });
     assert.strictEqual(rolloverDateRes.status, 400);
 
     const reversedDatesRes = await requestJson(baseUrl, 'POST', '/api/trips', {
@@ -62,7 +68,7 @@ describe('Trip Management & Participant APIs', () => {
       destination: 'Goa',
       startDate: '2026-12-25',
       endDate: '2026-12-20',
-    });
+    }, { cookie });
     assert.strictEqual(reversedDatesRes.status, 400);
 
     const dupInitRes = await requestJson(baseUrl, 'POST', '/api/trips', {
@@ -71,40 +77,42 @@ describe('Trip Management & Participant APIs', () => {
       startDate: '2026-12-20',
       endDate: '2026-12-22',
       participants: [{ name: 'Aarav' }, { name: ' aarav ' }],
-    });
+    }, { cookie });
     assert.strictEqual(dupInitRes.status, 409);
 
     // 3. Retrieve trips & single trip + invalid ID / nonexistent ID
-    const allRes = await requestJson(baseUrl, 'GET', '/api/trips');
+    const allRes = await requestJson(baseUrl, 'GET', '/api/trips', undefined, { cookie });
     assert.strictEqual(allRes.status, 200);
     assert.ok(allRes.body.data.some((t) => t._id === tripId));
 
-    const getOneRes = await requestJson(baseUrl, 'GET', `/api/trips/${tripId}`);
+    const getOneRes = await requestJson(baseUrl, 'GET', `/api/trips/${tripId}`, undefined, { cookie });
     assert.strictEqual(getOneRes.status, 200);
     assert.strictEqual(getOneRes.body.data.name, 'Test Arunachal Trip');
 
-    const badIdRes = await requestJson(baseUrl, 'GET', '/api/trips/invalid-id');
+    const badIdRes = await requestJson(baseUrl, 'GET', '/api/trips/invalid-id', undefined, { cookie });
     assert.strictEqual(badIdRes.status, 400);
 
-    const missingTripRes = await requestJson(baseUrl, 'GET', '/api/trips/65a000000000000000000999');
+    const missingTripRes = await requestJson(baseUrl, 'GET', '/api/trips/65a000000000000000000999', undefined, { cookie });
     assert.strictEqual(missingTripRes.status, 404);
 
     // 4. Add participant, block case-insensitive duplicate, remove participant
     const addRes = await requestJson(baseUrl, 'POST', `/api/trips/${tripId}/participants`, {
       name: 'Bhavya',
-    });
+    }, { cookie });
     assert.strictEqual(addRes.status, 201);
     const bhavyaId = addRes.body.data._id;
 
     const dupAddRes = await requestJson(baseUrl, 'POST', `/api/trips/${tripId}/participants`, {
       name: ' bhavya ',
-    });
+    }, { cookie });
     assert.strictEqual(dupAddRes.status, 409);
 
     const delRes = await requestJson(
       baseUrl,
       'DELETE',
-      `/api/trips/${tripId}/participants/${bhavyaId}`
+      `/api/trips/${tripId}/participants/${bhavyaId}`,
+      undefined,
+      { cookie }
     );
     assert.strictEqual(delRes.status, 200);
 
@@ -115,11 +123,11 @@ describe('Trip Management & Participant APIs', () => {
       startDate: '2026-12-26',
       endDate: '2026-12-28',
       participants: [{ name: 'Charan' }],
-    });
+    }, { cookie });
     assert.strictEqual(trip2Res.status, 201);
     createdTripIds.push(trip2Res.body.data._id);
 
-    const t1After = await requestJson(baseUrl, 'GET', `/api/trips/${tripId}`);
+    const t1After = await requestJson(baseUrl, 'GET', `/api/trips/${tripId}`, undefined, { cookie });
     assert.strictEqual(t1After.body.data.participants.length, 1);
     assert.strictEqual(t1After.body.data.participants[0].name, 'Aarav');
 
@@ -133,15 +141,25 @@ describe('Trip Management & Participant APIs', () => {
       category: 'Travel',
       expenseDate: '2026-12-21',
       splits: [{ participantId: aaravId, amountPaise: 45000 }],
-    });
+    }, { cookie });
     assert.strictEqual(expCreate.status, 201);
 
-    const allTripsWithSums = await requestJson(baseUrl, 'GET', '/api/trips');
+    const allTripsWithSums = await requestJson(baseUrl, 'GET', '/api/trips', undefined, { cookie });
     const enrichedT1 = allTripsWithSums.body.data.find((t) => t._id === tripId);
     const enrichedT2 = allTripsWithSums.body.data.find((t) => t._id === trip2Res.body.data._id);
     assert.strictEqual(enrichedT1.totalExpensesPaise, 45000);
     assert.strictEqual(enrichedT1.expenseCount, 1);
     assert.strictEqual(enrichedT2.totalExpensesPaise, 0);
     assert.strictEqual(enrichedT2.expenseCount, 0);
+
+    // 7. Create trip with optional destination omitted
+    const noDestRes = await requestJson(baseUrl, 'POST', '/api/trips', {
+      name: 'Weekend Getaway',
+      startDate: '2026-12-27',
+      endDate: '2026-12-28',
+    }, { cookie });
+    assert.strictEqual(noDestRes.status, 201);
+    assert.strictEqual(noDestRes.body.data.destination, '');
+    createdTripIds.push(noDestRes.body.data._id);
   });
 });

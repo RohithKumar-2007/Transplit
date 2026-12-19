@@ -120,6 +120,8 @@ function ParticipantsManager({ trip, onClose, onParticipantsUpdated }) {
 
   const countLabel =
     participants.length === 1 ? '1 friend' : `${participants.length} friends`;
+  const trimmedDestination =
+    typeof trip?.destination === 'string' ? trip.destination.trim() : '';
 
   return (
     <div
@@ -133,7 +135,8 @@ function ParticipantsManager({ trip, onClose, onParticipantsUpdated }) {
           <div>
             <h2 id="manage-friends-title" className="modal-title">{trip.name}</h2>
             <p className="modal-subtitle">
-              {trip.destination} · <span className="participant-count-pill">{countLabel}</span>
+              {trimmedDestination ? `${trimmedDestination} · ` : ''}
+              <span className="participant-count-pill">{countLabel}</span>
             </p>
           </div>
           <button
@@ -149,8 +152,11 @@ function ParticipantsManager({ trip, onClose, onParticipantsUpdated }) {
         <div className="participants-body">
           <form className="participant-add-form" onSubmit={handleAddParticipant} noValidate>
             <label htmlFor="participant-name-input" className="form-label">
-              Add a Friend
+              Add Friend
             </label>
+            <p className="state-description" style={{ fontSize: '0.82rem' }}>
+              Friends do not need a Transplit account to split expenses with you.
+            </p>
             <div className="participant-input-row">
               <input
                 id="participant-name-input"

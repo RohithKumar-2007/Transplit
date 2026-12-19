@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { isTripOwnedByUser } = require('../middleware/authMiddleware');
 const Expense = require('../models/Expense');
 const Repayment = require('../models/Repayment');
 const Trip = require('../models/Trip');
@@ -56,16 +57,23 @@ const createTrip = async (req, res) => {
     if (
       typeof name !== 'string' ||
       name.trim().length === 0 ||
-      typeof destination !== 'string' ||
-      destination.trim().length === 0 ||
       !startDate ||
       !endDate
     ) {
       return res.status(400).json({
         success: false,
-        message: 'Name, destination, startDate, and endDate are required',
+        message: 'Name, startDate, and endDate are required',
       });
     }
+
+    if (destination !== undefined && destination !== null && typeof destination !== 'string') {
+      return res.status(400).json({
+        success: false,
+        message: 'Destination must be a valid text value',
+      });
+    }
+
+    const sanitizedDestination = typeof destination === 'string' ? destination.trim() : '';
 
     if (!isValidDateInput(startDate) || !isValidDateInput(endDate)) {
       return res.status(400).json({
@@ -109,8 +117,9 @@ const createTrip = async (req, res) => {
     }
 
     const trip = new Trip({
+      userId: req.user._id,
       name,
-      destination,
+      destination: sanitizedDestination,
       startDate,
       endDate,
       description,
@@ -132,18 +141,23 @@ const createTrip = async (req, res) => {
 // GET /api/trips
 const getAllTrips = async (req, res) => {
   try {
-    const [trips, expenseSummaries] = await Promise.all([
-      Trip.find().sort({ createdAt: -1 }).lean(),
-      Expense.aggregate([
-        {
-          $group: {
-            _id: '$tripId',
-            totalExpensesPaise: { $sum: '$amountPaise' },
-            expenseCount: { $sum: 1 },
+    const trips = await Trip.find({ userId: req.user._id }).sort({ createdAt: -1 }).lean();
+    const tripIds = trips.map((trip) => trip._id);
+
+    const expenseSummaries = tripIds.length > 0
+      ? await Expense.aggregate([
+          {
+            $match: { tripId: { $in: tripIds } },
           },
-        },
-      ]),
-    ]);
+          {
+            $group: {
+              _id: '$tripId',
+              totalExpensesPaise: { $sum: '$amountPaise' },
+              expenseCount: { $sum: 1 },
+            },
+          },
+        ])
+      : [];
 
     const summaryByTripId = new Map(
       expenseSummaries.map((entry) => [
@@ -197,6 +211,13 @@ const getTripById = async (req, res) => {
       });
     }
 
+    if (!isTripOwnedByUser(trip, req.user._id)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access denied: you do not own this trip',
+      });
+    }
+
     return res.status(200).json({
       success: true,
       data: trip,
@@ -233,6 +254,13 @@ const addParticipant = async (req, res) => {
       return res.status(404).json({
         success: false,
         message: 'Trip not found',
+      });
+    }
+
+    if (!isTripOwnedByUser(trip, req.user._id)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access denied: you do not own this trip',
       });
     }
 
@@ -287,6 +315,13 @@ const removeParticipant = async (req, res) => {
       return res.status(404).json({
         success: false,
         message: 'Trip not found',
+      });
+    }
+
+    if (!isTripOwnedByUser(trip, req.user._id)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access denied: you do not own this trip',
       });
     }
 

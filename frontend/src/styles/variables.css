@@ -1,21 +1,21 @@
 :root {
   /* Forest green, warm cream, and neutral palette */
-  --color-forest-900: #183a2c;
-  --color-forest-800: #1f4d3a;
-  --color-forest-700: #2a634b;
-  --color-forest-100: #e6efe9;
-  --color-forest-50: #f1f6f3;
+  --color-forest-900: #173F32;
+  --color-forest-800: #205642;
+  --color-forest-700: #2B6B54;
+  --color-forest-100: #E6EFEA;
+  --color-forest-50: #F2F6F4;
 
-  --color-cream-100: #f7f4ec;
-  --color-cream-50: #fbf9f4;
-  --color-surface: #ffffff;
+  --color-cream-100: #F7F4EC;
+  --color-cream-50: #FCFBF7;
+  --color-surface: #FFFFFF;
 
-  --color-border: #e4dfd3;
-  --color-border-soft: #ede9df;
+  --color-border: #E2DDD0;
+  --color-border-soft: #ECE8DD;
 
-  --color-text-primary: #1b241f;
-  --color-text-secondary: #58635c;
-  --color-text-muted: #7c8780;
+  --color-text-primary: #18382F;
+  --color-text-secondary: #4D625A;
+  --color-text-muted: #70827B;
 
   /* Semantic status palette */
   --color-status-active-bg: #e6f2eb;

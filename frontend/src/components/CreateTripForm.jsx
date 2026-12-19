@@ -1,14 +1,12 @@
 import { useState } from 'react';
 import { createTrip } from '../utils/api';
+import { getTodayDateInputValue } from '../utils/expenseHelpers';
 import { useModalEscape } from '../utils/useModalEscape';
 import '../styles/modal.css';
 
 function CreateTripForm({ isOpen, onClose, onTripCreated }) {
   const [name, setName] = useState('');
   const [destination, setDestination] = useState('');
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
-  const [description, setDescription] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
   const [submitError, setSubmitError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -16,9 +14,6 @@ function CreateTripForm({ isOpen, onClose, onTripCreated }) {
   const resetForm = () => {
     setName('');
     setDestination('');
-    setStartDate('');
-    setEndDate('');
-    setDescription('');
     setFieldErrors({});
     setSubmitError('');
   };
@@ -47,7 +42,6 @@ function CreateTripForm({ isOpen, onClose, onTripCreated }) {
     const errors = {};
     const trimmedName = name.trim();
     const trimmedDestination = destination.trim();
-    const trimmedDescription = description.trim();
 
     if (!trimmedName) {
       errors.name = 'Trip name is required.';
@@ -57,22 +51,8 @@ function CreateTripForm({ isOpen, onClose, onTripCreated }) {
       errors.name = 'Trip name cannot exceed 80 characters.';
     }
 
-    if (!trimmedDestination) {
-      errors.destination = 'Destination is required.';
-    }
-
-    if (!startDate) {
-      errors.startDate = 'Start date is required.';
-    }
-
-    if (!endDate) {
-      errors.endDate = 'End date is required.';
-    } else if (startDate && endDate < startDate) {
-      errors.endDate = 'End date cannot be earlier than start date.';
-    }
-
-    if (trimmedDescription.length > 500) {
-      errors.description = 'Description cannot exceed 500 characters.';
+    if (trimmedDestination.length > 120) {
+      errors.destination = 'Destination cannot exceed 120 characters.';
     }
 
     return errors;
@@ -95,13 +75,14 @@ function CreateTripForm({ isOpen, onClose, onTripCreated }) {
     setSubmitError('');
     setIsSubmitting(true);
 
+    const today = getTodayDateInputValue();
+
     try {
       await createTrip({
         name: name.trim(),
         destination: destination.trim(),
-        startDate,
-        endDate,
-        description: description.trim(),
+        startDate: today,
+        endDate: today,
         participants: [],
       });
 
@@ -124,8 +105,10 @@ function CreateTripForm({ isOpen, onClose, onTripCreated }) {
       <div className="modal-card">
         <div className="modal-header">
           <div>
-            <h2 id="create-trip-title" className="modal-title">Create New Trip</h2>
-            <p className="modal-subtitle">Add trip details to start organizing your group travel.</p>
+            <h2 id="create-trip-title" className="modal-title">Create Trip</h2>
+            <p className="modal-subtitle">
+              Give your trip a name so you can add friends and split expenses.
+            </p>
           </div>
           <button
             type="button"
@@ -153,7 +136,7 @@ function CreateTripForm({ isOpen, onClose, onTripCreated }) {
               id="trip-name"
               type="text"
               className={`form-input ${fieldErrors.name ? 'form-input--error' : ''}`}
-              placeholder="e.g., Arunachal Adventure"
+              placeholder="e.g., Goa Weekend or Manali Trip"
               maxLength={80}
               value={name}
               onChange={(e) => {
@@ -165,14 +148,18 @@ function CreateTripForm({ isOpen, onClose, onTripCreated }) {
           </div>
 
           <div className="form-field">
-            <label htmlFor="trip-destination" className="form-label">
-              Destination<span className="required-mark">*</span>
-            </label>
+            <div className="form-label-row">
+              <label htmlFor="trip-destination" className="form-label">
+                Destination
+              </label>
+              <span className="form-optional">Optional</span>
+            </div>
             <input
               id="trip-destination"
               type="text"
               className={`form-input ${fieldErrors.destination ? 'form-input--error' : ''}`}
-              placeholder="e.g., Tawang, Arunachal Pradesh"
+              placeholder="e.g., North Goa"
+              maxLength={120}
               value={destination}
               onChange={(e) => {
                 setDestination(e.target.value);
@@ -180,61 +167,6 @@ function CreateTripForm({ isOpen, onClose, onTripCreated }) {
               }}
             />
             {fieldErrors.destination && <p className="form-error">{fieldErrors.destination}</p>}
-          </div>
-
-          <div className="form-row">
-            <div className="form-field">
-              <label htmlFor="trip-start-date" className="form-label">
-                Start Date<span className="required-mark">*</span>
-              </label>
-              <input
-                id="trip-start-date"
-                type="date"
-                className={`form-input ${fieldErrors.startDate ? 'form-input--error' : ''}`}
-                value={startDate}
-                onChange={(e) => {
-                  setStartDate(e.target.value);
-                  clearFieldError('startDate');
-                }}
-              />
-              {fieldErrors.startDate && <p className="form-error">{fieldErrors.startDate}</p>}
-            </div>
-
-            <div className="form-field">
-              <label htmlFor="trip-end-date" className="form-label">
-                End Date<span className="required-mark">*</span>
-              </label>
-              <input
-                id="trip-end-date"
-                type="date"
-                className={`form-input ${fieldErrors.endDate ? 'form-input--error' : ''}`}
-                value={endDate}
-                onChange={(e) => {
-                  setEndDate(e.target.value);
-                  clearFieldError('endDate');
-                }}
-              />
-              {fieldErrors.endDate && <p className="form-error">{fieldErrors.endDate}</p>}
-            </div>
-          </div>
-
-          <div className="form-field">
-            <div className="form-label-row">
-              <label htmlFor="trip-description" className="form-label">Description</label>
-              <span className="form-optional">Optional ({description.trim().length}/500)</span>
-            </div>
-            <textarea
-              id="trip-description"
-              className={`form-textarea ${fieldErrors.description ? 'form-input--error' : ''}`}
-              placeholder="Add notes about this trip..."
-              maxLength={500}
-              value={description}
-              onChange={(e) => {
-                setDescription(e.target.value);
-                clearFieldError('description');
-              }}
-            />
-            {fieldErrors.description && <p className="form-error">{fieldErrors.description}</p>}
           </div>
 
           <div className="form-actions">

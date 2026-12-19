@@ -1,59 +1,51 @@
 # Transplit — Group Travel Expense Splitter
 
-**Transplit** is a full-stack web application designed to simplify shared expense management during group trips.
+**Transplit** is a full-stack group travel expense splitting web application designed to help friends organize trips, track shared expenses, compute exact participant balances, and record repayments cleanly.
 
-When friends travel together, different participants pay for food, transport, accommodation, and shared activities. Tracking who paid for what, dividing itemized bills with taxes, calculating individual shares, and figuring out who owes whom quickly becomes error-prone with manual notes or basic spreadsheets.
+When a group travels together, different friends pay for accommodation, food, transport, and tickets. Tracking expenses informally quickly becomes confusing and error-prone. Transplit gives each signed-in user a private space to manage their group trips, invite non-account travel friends as trip participants, split costs accurately to the paisa, and settle up with clear transfer suggestions.
 
-Transplit solves this by helping groups:
-
-- Create and manage trips with dates and destinations.
-- Add and remove trip participants.
-- Record shared expenses with integer-paisa precision.
-- Split expenses equally or among selected participants (subset splitting).
-- Create itemized restaurant bills with item-wise GST rates.
-- View real-time participant balances (total paid, actual share, and net balance).
-- Generate settlement transfer suggestions.
-- Record partial and full repayments and view complete expense and repayment history.
-
-> **Note:** Transplit is a trip expense tracker and settlement calculator. It does not include user authentication or integrate with real UPI or banking payment gateways; repayments represent manually confirmed payment records.
-
-## Project Objective
-
-The objective of Transplit is to make group travel accounting transparent, mathematically accurate, and easy to audit. By performing all financial calculations in integer paise and separating original expense shares from repayment tracking, the application ensures zero rounding drift while giving groups clear settlement instructions.
+> **Important Note on Repayments:** Recording a repayment updates Transplit's ledger only. It does **not** connect to banks or process real UPI/card money transfers.
 
 ---
 
-## Features
+## Core Features
 
-### Trip Management
-- Create trips with name, destination, start date, end date, and optional description.
-- Enforce required fields, valid calendar dates, and date-range ordering (`endDate >= startDate`).
-- Display computed trip status (`Upcoming`, `Active`, `Completed`) and aggregated trip expenditure on the dashboard.
-- Manage participants (add friends, reject case-insensitive duplicates, and safely remove participants not referenced by saved expenses or repayments).
+### User Registration, Login & Account Management
+- Account creation (`/register`) with full name, email address, password, and password confirmation.
+- Login (`/login`) verified against `bcryptjs` hashes with failed-attempt rate limiting (`429 Too Many Requests`).
+- Cross-origin HTTP-only JWT cookie authentication (`transplit_token`) persisting safely across browser reloads.
+- Server-side session invalidation (`tokenVersion` increment on `POST /api/auth/logout`).
+- Account page (`/account`) showing full name, email address, and logout control.
+- Protected frontend routes (`/`, `/trips/:id`, `/account`) and public-only auth routes (`/login`, `/register`) with session hydration loading guard.
 
-### Expense Management
-- Add shared expenses specifying payer, amount, category (`Food`, `Stay`, `Travel`, `Activities`, `Shopping`, `Other`), date, and optional notes.
-- Support both **Equal Split** across all trip participants and **Subset Split** across chosen participants.
-- View a chronological expense timeline grouped by date with live search (title, payer, or itemized food item), category filtering, date sorting (`Newest First` / `Oldest First`), and an individual expense breakdown modal.
+### Trip Management & User Ownership
+- Clean **Your Trips** dashboard (`Manage your trips and split expenses with friends.`) displaying only trips belonging to the signed-in user.
+- Simple **Create Trip** form requiring only **Trip Name** (`Destination` optional).
+- Trip cards showing trip name, optional destination, participant count, total expenses, and **View Trip**.
+- Proper empty state (**Create Your First Trip**) when an account has no trips.
+- Strict backend ownership authorization ensuring users cannot view or modify another user's trips, expenses, or repayments.
 
-### Itemized Restaurant Bill and GST
-- Add multiple line items on a single restaurant bill with item name, quantity/price in rupees, GST slab (`0%`, `5%`, `12%`, `18%`, `28%`), and per-item consumer selection.
-- Calculate GST per item in integer paise using half-up rounding (`Math.floor((basePaise * gstPercentage + 50) / 100)`).
-- Exclude non-consumers from item costs and distribute any division remainder paise deterministically.
-- Save the finalized restaurant bill as one validated expense so dashboard totals and net balances never double-count it.
+### Participant Management
+- Add friends directly inside a trip (`Add / Remove Friends`) — **participants do not need Transplit accounts**.
+- Case-insensitive duplicate participant protection (`409 Conflict`).
+- Safe participant removal blocked whenever a friend already appears in saved expenses or repayments.
 
-### Balance Dashboard
-- Display total trip expenditure alongside per-participant **Total Paid**, **Actual Share**, and **Net Balance**.
-- Categorize every participant cleanly (`Gets back`, `Owes`, or `Settled`).
-- Verify that combined paid amounts equal combined actual shares and all net balances sum strictly to `₹0.00`.
-- Generate deterministic settlement instructions to bring all participant balances to zero.
+### Expense Splitting & History
+- Clean **Add Expense** form with four core fields: **Expense description**, **Amount (₹)**, **Paid by**, and **Shared by**:
+  - **Split equally among everyone** on the trip.
+  - **Split among selected participants** (excluding unselected friends).
+- Real-time share preview before saving, computed in integer paise (`₹1.00 = 100 paise`) with deterministic remainder distribution (`+1` paisa from index `0` upward).
+- Chronological **Expenses** tab showing description, amount, payer, date, and split summary, with search and a clean click-through share breakdown modal.
 
-### Repayment Tracking
-- Record partial repayments, multiple installments per settlement, or full settlement completion against suggested transfers.
-- Track payment method (`UPI`, `Cash`, `Bank Transfer`, `Card`, `Other`), optional notes, and timestamp.
-- Monitor settlement progress (`Pending`, `Partially Paid`, `Paid`) and remaining balance alongside chronological repayment history.
-- Prevent overpayments and concurrent race overpayments on the backend via authoritative recalculation and per-pair request serialization.
-- *Limitation:* Repayments record user-confirmed transfers only; no real UPI, card, or bank transaction processing takes place.
+### Balance Calculations, Settlements & Repayments
+- Clean **Balances** tab featuring a responsive **Participant | Paid | Share | Net Balance** table (`Gets back`, `Owes`, `Settled`) with plain-language status definitions.
+- Deterministic settlement suggestions displayed as simple sentences (e.g., `Bhavya pays Aarav ₹200.00`):
+  - Pairs exact opposite balances first (`+X` / `-X`).
+  - Uses bitmask zero-sum subset dynamic programming for up to `14` remaining unmatched non-zero balances (guaranteed minimum transfers in that limit).
+  - Falls back deterministically to two-pointer greedy matching above `14` remaining balances while still settling every balance strictly to zero.
+- Full and partial **Record Repayment** workflow (`UPI`, `Cash`, `Bank Transfer`, `Other`), tracking `Pending`, `Partially Paid`, and `Paid` status plus chronological repayment history while protecting against concurrent overpayment without mutating original expenses.
+
+*(Note: Backend expense validation/itemized GST math utilities and tests remain preserved internally, while the UI intentionally focuses on the clean core equal and selected-participant splitting workflow.)*
 
 ---
 
@@ -64,9 +56,10 @@ Verified directly from `frontend/package.json` and `backend/package.json`:
 | Layer | Technologies |
 |---|---|
 | **Frontend** | React (`^19.3.1`), JavaScript (ES Modules), Vite (`^8.4.3`), React Router (`react-router-dom ^7.18.7`), Plain CSS |
-| **Backend** | Node.js, Express.js (`^5.3.0`), `dotenv` (`^18.0.10`), Nodemon (`^3.1.14` dev dependency) |
-| **Database** | MongoDB, Mongoose (`^9.13.4`) |
-| **Testing & Quality** | Node.js built-in test runner (`node --test`), Oxlint (`^1.97.0`), Vite production build |
+| **Backend** | Node.js, Express.js (`^5.3.0`), `bcryptjs` (`^3.0.3`), `jsonwebtoken` (`^9.0.3`), `cookie-parser` (`^1.4.7`), `dotenv` (`^18.0.10`), Nodemon (`^3.1.14` dev) |
+| **Database** | MongoDB Atlas, Mongoose (`^9.13.4`) |
+| **Quality & Testing** | Node.js built-in test runner (`node --test`), Oxlint (`^1.97.0`), Vite production build |
+| **Hosting Infrastructure** | Vercel (Frontend), Render (Backend), MongoDB Atlas (Database) |
 
 ---
 
@@ -74,22 +67,17 @@ Verified directly from `frontend/package.json` and `backend/package.json`:
 
 ```mermaid
 flowchart TD
-    U["User (Browser)"] --> FE["React + Vite Frontend"]
-    FE --> API["Frontend API Utility (src/utils/api.js)"]
-    API -->|"HTTP / JSON"| REST["Express.js REST API (backend/server.js)"]
-    REST --> CTRL["Controllers & Validation (Trips, Expenses, Repayments)"]
-    CTRL --> MOD["Mongoose Models"]
-    MOD --> DB[("MongoDB Database")]
-
-    MOD --> D1["Trips and Embedded Participants"]
-    MOD --> D2["Expenses and Splits"]
-    MOD --> D3["Repayments"]
+    U["User (Browser)"] --> FE["React + Vite Frontend (AuthContext + RouteGuards)"]
+    FE --> API["Credentialed API Client (src/utils/api.js)"]
+    API -->|"HTTPS JSON + HTTP-only Cookie"| MW["Express Middleware (CORS + CSRF Origin Check + cookie-parser)"]
+    MW --> RL["Login Rate Limiter"]
+    MW --> AUTH["Auth Middleware (JWT + tokenVersion Check)"]
+    RL --> AUTHC["Auth Controller (/api/auth)"]
+    AUTH --> CTRLS["Trip, Expense & Repayment Controllers (Ownership Verified)"]
+    AUTHC --> MOD["Mongoose Models (User, Trip, Expense, Repayment)"]
+    CTRLS --> MOD
+    MOD --> DB[("MongoDB Atlas (transplit database)")]
 ```
-
-### Data Domains
-- **Trips and Participants (`Trip`):** Trip metadata and embedded participant subdocuments (`_id`, `name`).
-- **Expenses and Splits (`Expense`):** Trip reference, integer `amountPaise`, `paidBy` participant reference, split mode (`equal`, `subset`, `itemized`), itemized lines (when applicable), and validated `splits`.
-- **Repayments (`Repayment`):** Trip reference, `fromParticipantId`, `toParticipantId`, integer `amountPaise`, `paymentMethod`, `note`, and `paidAt` stored separately from expenses.
 
 ---
 
@@ -99,173 +87,93 @@ flowchart TD
 Transplit/
 ├── backend/
 │   ├── config/
-│   │   └── db.js                      # MongoDB Atlas / Mongoose connection setup
+│   │   └── db.js                      # MongoDB Atlas connection helper with error URI redaction
 │   ├── controllers/
-│   │   ├── tripController.js          # Trip CRUD + participant management + expense totals aggregation
-│   │   ├── expenseController.js       # Expense creation, split validation, itemized bill verification, retrieval
-│   │   └── repaymentController.js     # Authoritative repayment validation, overpayment locks, history
+│   │   ├── authController.js          # Register, login, logout (tokenVersion bump), /me
+│   │   ├── tripController.js          # User-owned trip CRUD, participants, expense aggregation
+│   │   ├── expenseController.js       # Expense creation, server-side split verification, history
+│   │   └── repaymentController.js     # Authoritative repayment validation, pair locks, history
+│   ├── middleware/
+│   │   ├── authMiddleware.js          # HTTP-only JWT cookie + tokenVersion + ownership helper
+│   │   ├── csrfMiddleware.js          # Origin / Referer check on state-changing API requests
+│   │   └── rateLimitMiddleware.js     # Failed login brute-force rate limiter & bucket pruning
 │   ├── models/
-│   │   ├── Trip.js                    # Trip schema with embedded Participant schema
-│   │   ├── Expense.js                 # Expense & itemized line schema in integer paise
-│   │   └── Repayment.js               # Repayment record schema in integer paise
+│   │   ├── User.js
+│   │   ├── Trip.js
+│   │   ├── Expense.js
+│   │   └── Repayment.js
 │   ├── routes/
-│   │   ├── tripRoutes.js              # /api/trips endpoints
-│   │   ├── expenseRoutes.js           # /api/trips/:tripId/expenses endpoints
-│   │   └── repaymentRoutes.js         # /api/repayments endpoints
+│   │   ├── authRoutes.js
+│   │   ├── tripRoutes.js
+│   │   ├── expenseRoutes.js
+│   │   └── repaymentRoutes.js
 │   ├── tests/
-│   │   ├── testHelper.js              # Isolated transplit_test DB & HTTP test harness
+│   │   ├── testHelper.js              # Isolated transplit_test DB & authenticated HTTP harness
+│   │   ├── auth.test.js
 │   │   ├── trip.test.js
 │   │   ├── expense.test.js
 │   │   ├── repayment.test.js
 │   │   └── settlementPlanner.test.js
 │   ├── utils/
-│   │   └── settlementPlanner.js       # Minimum-transfer & fallback planner shared with repayment checks
+│   │   ├── authTokens.js
+│   │   └── settlementPlanner.js
 │   ├── .env.example
 │   ├── package.json
-│   └── server.js                      # Express app setup, CORS, JSON error handling, route mounting
+│   └── server.js
 │
 ├── frontend/
 │   ├── public/
 │   │   └── favicon.svg
 │   ├── src/
-│   │   ├── components/                # Reusable UI cards, forms, modals, history, and balance panels
+│   │   ├── components/
 │   │   │   ├── AddExpenseForm.jsx
 │   │   │   ├── BalanceDashboard.jsx
 │   │   │   ├── CreateTripForm.jsx
 │   │   │   ├── ExpenseHistory.jsx
-│   │   │   ├── ItemizedBillForm.jsx
+│   │   │   ├── ItemizedBillForm.jsx   # Preserved internal component (hidden from simplified UI)
 │   │   │   ├── ParticipantsManager.jsx
 │   │   │   ├── RepaymentForm.jsx
 │   │   │   ├── RepaymentHistory.jsx
-│   │   │   ├── Sidebar.jsx
-│   │   │   ├── SummaryCard.jsx
+│   │   │   ├── RouteGuards.jsx
 │   │   │   ├── Topbar.jsx
 │   │   │   └── TripCard.jsx
+│   │   ├── context/
+│   │   │   ├── AuthContext.jsx
+│   │   │   └── authContextInstance.js
 │   │   ├── pages/
-│   │   │   ├── Dashboard.jsx          # Overview summary cards and trip grid
-│   │   │   └── TripDetails.jsx        # Trip detail tabs, participants, expenses, balances, repayments
-│   │   ├── styles/                    # Theme variables, layout, cards, modals, and feature stylesheets
-│   │   │   ├── variables.css
-│   │   │   ├── layout.css
-│   │   │   ├── dashboard.css
-│   │   │   ├── tripDetails.css
-│   │   │   ├── modal.css
-│   │   │   ├── expenseHistory.css
-│   │   │   ├── balanceDashboard.css
-│   │   │   ├── itemizedBillForm.css
-│   │   │   └── repayment.css
-│   │   └── utils/                     # Pure integer-paise financial logic & API/date helpers
-│   │       ├── api.js
-│   │       ├── balanceCalculations.js
-│   │       ├── currencyUtils.js
-│   │       ├── expenseHelpers.js
-│   │       ├── itemizedCalculations.js
-│   │       ├── repaymentCalculations.js
-│   │       ├── splitCalculations.js
-│   │       ├── tripHelpers.js
-│   │       ├── useModalEscape.js
-│   │       └── __tests__/             # Unit test suites for all pure financial utilities
+│   │   │   ├── Account.jsx
+│   │   │   ├── Dashboard.jsx
+│   │   │   ├── Login.jsx
+│   │   │   ├── Register.jsx
+│   │   │   └── TripDetails.jsx
+│   │   ├── styles/                    # Forest green (#205642/#173F32) & warm cream (#F7F4EC) CSS
+│   │   └── utils/                     # Pure integer-paise calculation utilities & API client
+│   │       └── __tests__/             # Unit tests for currency, splits, GST, balances, guards
 │   ├── .env.example
-│   ├── .oxlintrc.json
-│   ├── index.html
 │   ├── package.json
+│   ├── vercel.json                    # SPA fallback rewrite for /login, /register, /account, /trips/:id
 │   └── vite.config.js
 │
 ├── .gitignore
 └── README.md
 ```
 
-### Folder Responsibilities
-- **`frontend/src/components/` & `pages/`**: UI views and interactive modals decoupled from persistence details.
-- **`frontend/src/utils/`**: Deterministic integer-paise conversion, splitting, GST math, balance/settlement engines, and fetch API wrappers.
-- **`backend/routes/` & `controllers/`**: REST routing, strict schema/business validation, and MongoDB queries.
-- **`backend/models/`**: Mongoose schemas enforcing positive safe-integer paise amounts and entity integrity.
-
 ---
 
-## Core Calculation Logic
+## Core Financial Logic
 
-All monetary values in Transplit are stored and processed internally as **integer paise** (`₹1.00 = 100 paise`) checked against `Number.isSafeInteger()` so floating-point precision drift cannot happen.
-
-### 1. Equal Splitting
-Each participant receives an equal share of the expense total in integer paise:
-
-```text
-Individual base share = floor(Total paise / Number of participants)
-```
-
-- **Example:** `₹900` (`90,000` paise) split equally among `3` participants = `30,000` paise (`₹300.00`) each.
-
-### 2. Remainder Distribution
-When `Total paise` is not evenly divisible by the participant count, the remaining `r = Total paise % N` paise are distributed deterministically by adding `+1` paisa to the first `r` selected participants in order so the sum of shares always equals the original expense total.
-
-- **Example:** `₹1,000` (`100,000` paise) divided among `3` participants (`100000 = 33333 * 3 + 1`):
-  - Participant A: `₹333.34` (`33,334` paise)
-  - Participant B: `₹333.33` (`33,333` paise)
-  - Participant C: `₹333.33` (`33,333` paise)
-  - **Total:** `₹1,000.00` (`100,000` paise)
-
-### 3. Subset Splitting
-Only the participants selected for a specific expense are included in its split division; unselected trip participants receive no share allocation for that expense.
-
-- **Example:** Out of `4` trip participants, `₹900` shared among `3` selected participants allocates `₹300.00` each to those `3` participants and excludes the `4th` participant.
-
-### 4. GST Calculation (Itemized Restaurant Bills)
-Each item computes GST in integer paise using exact half-up rounding to the nearest paisa:
-
-```text
-GST paise = Math.floor((Base paise * GST percentage + 50) / 100)
-Final item amount = Base paise + GST paise
-```
-
-Supported GST slabs: `0%`, `5%`, `12%`, `18%`, and `28%`. Each item total is then divided among its selected consumers using integer-paisa splitting with deterministic remainder distribution.
-
-**Worked Example (4 Participants: A, B, C, D):**
-
-| Item | Base Amount | GST | Final Amount | Consumers |
-|---|---:|---:|---:|---|
-| Thukpa | ₹600 | 5% | ₹630 | A, B, C (`₹210` each) |
-| Special Platter | ₹400 | 18% | ₹472 | D (`₹472`) |
-| Water | ₹8 | 0% | ₹8 | A, B, C, D (`₹2` each) |
-| **Total** | **₹1,008** | — | **₹1,110** | — |
-
-Individual shares:
-- Participant A: `₹212`
-- Participant B: `₹212`
-- Participant C: `₹212`
-- Participant D: `₹474`
-
-### 5. Net Balance Calculation
-
-```text
-Net balance = Total amount paid - Total expense share
-```
-
-- **Positive (`> 0`):** Participant gets money back.
-- **Negative (`< 0`):** Participant owes money.
-- **Zero (`0`):** Participant is settled.
-
-Because combined amounts paid across all trip expenses equal combined allocated shares across those expenses, the sum of all participant net balances is strictly `₹0.00`.
-
-### 6. Settlement Optimization
-Transplit executes a multi-stage deterministic planner (`calculateSettlementPlan` on the frontend and `solveMinimumSettlements` on the backend):
-
-1. **Exact opposite-pair elimination:** Participants whose balances directly cancel out (`+X` and `-X`) are matched immediately in 1 transfer.
-2. **Zero-sum subset partitioning (up to 14 remaining non-zero balances):** Bitmask dynamic programming partitions the remaining unmatched balances into the maximum number of disjoint minimal zero-sum subsets, producing the **mathematically minimum number of transfers** (`N - C` transfers for `N` balances across `C` subsets).
-3. **Deterministic greedy fallback (above 14 remaining non-zero balances):** When more than `14` unmatched non-zero balances remain after exact pair elimination, the planner falls back to sorted two-pointer greedy matching so settlement generation stays fast.
-
-The greedy fallback is not claimed to be globally minimum-transfer; in both modes, all transfers still bring every participant net balance strictly to zero.
-
-### 7. Repayment Calculation
-Repayments are saved independently in the `Repayment` collection and applied against the matching settlement pairs when rendering progress (`Pending`, `Partially Paid`, `Paid`) and remaining balance. Recording repayments never modifies original `Expense` splits or original participant net balances.
+- **Integer-Paise Precision:** Every currency amount is stored and calculated as integer paise (`₹100.50 = 10050`) checked against `Number.isSafeInteger()`.
+- **Equal & Selected-Participant Splitting:** `share = floor(amountPaise / N)`; any remainder paise `r = amountPaise % N` add `+1` paisa deterministically to the first `r` selected participants so shares always sum strictly to `amountPaise`.
+- **Net Balances:** `netBalancePaise = totalPaidPaise - totalSharePaise`. Positive = **Gets back**, negative = **Owes**, zero = **Settled**; total net balances across any trip strictly equal zero.
+- **Repayments Isolation:** Saved separately in `Repayment` records so repayments reduce remaining transfer obligations without altering original `Expense` amounts or net balances.
 
 ---
 
 ## Local Setup and Installation
 
 ### Prerequisites
-- Node.js (v18+ recommended; tested on Node.js with built-in `node --test`) and `npm`
-- MongoDB Atlas account or reachable MongoDB instance
+- Node.js (`20.19.0+` or `22.12.0+`, matching Vite 8 and Oxlint requirements) and `npm`
+- MongoDB Atlas cluster or MongoDB URI
 - Git
 
 ### 1. Clone the Repository
@@ -282,156 +190,160 @@ cd backend
 npm install
 ```
 
-Create a local `backend/.env` file (you can copy `backend/.env.example`) and replace the placeholder connection string with your own MongoDB URI:
+Create `backend/.env` using `backend/.env.example` as a template:
 
 ```env
 PORT=5000
 MONGO_URI=your_mongodb_connection_string
 CLIENT_URL=http://localhost:5173
+JWT_SECRET=your_random_long_jwt_secret
 ```
 
-Start the Express development server:
+Start the backend server:
 
 ```bash
 npm run dev
 ```
 
-The backend API runs locally on `http://localhost:5000`. (`npm start` runs `node server.js` for non-watch startup.)
+Backend runs at `http://localhost:5000`. (`npm start` runs non-watch `node server.js`.)
 
 ### 3. Frontend Setup
 
-Open a second terminal from the repository root:
+Open a second terminal:
 
 ```bash
 cd frontend
 npm install
 ```
 
-Create a local `frontend/.env` file (you can copy `frontend/.env.example`):
+Create `frontend/.env` using `frontend/.env.example`:
 
 ```env
 VITE_API_URL=http://localhost:5000
 ```
 
-Start the Vite development server:
+Start Vite:
 
 ```bash
 npm run dev
 ```
 
-Vite serves the frontend locally at `http://localhost:5173`.
+Frontend runs at `http://localhost:5173`.
 
 ---
 
-## API Documentation
+## Environment Variables
 
-All API routes live under `http://localhost:5000` and return JSON responses wrapped in `{ success: true | false, ... }`.
-
-### Health Check
-
-| Method | Endpoint | Purpose |
+| Variable | Location | Purpose |
 |---|---|---|
-| `GET` | `/` | Verify that the Express backend is running |
+| `PORT` | Backend (`backend/.env` / Render) | Express HTTP port (`5000` locally, `10000` on Render) |
+| `MONGO_URI` | Backend (`backend/.env` / Render) | MongoDB Atlas connection string pointing to `/transplit` (never exposed to browser) |
+| `CLIENT_URL` | Backend (`backend/.env` / Render) | Allowed frontend origin(s) for CORS + CSRF origin validation |
+| `JWT_SECRET` | Backend (`backend/.env` / Render) | Strong random secret (`>= 16` chars, required in production) for signing JWT session cookies |
+| `VITE_API_URL` | Frontend (`frontend/.env` / Vercel) | Base URL of the Express backend API |
+
+---
+
+## API Overview
+
+All protected routes require a valid HTTP-only `transplit_token` cookie (`401` if unauthenticated). State-changing `/api/*` requests also validate `Origin`/`Referer` headers against `CLIENT_URL` (`403` if disallowed), and all trip-scoped routes enforce owner authorization (`403` if not owner).
+
+### Health
+
+| Method | Endpoint | Access | Purpose |
+|---|---|---|---|
+| `GET` | `/` | Public | Basic server status text |
+| `GET` | `/health` | Public | JSON health check (`{ success: true, status: 'ok' }`) |
+
+### Authentication (`/api/auth`)
+
+| Method | Endpoint | Access | Purpose |
+|---|---|---|---|
+| `POST` | `/api/auth/register` | Public | Register a new user, hash password (`bcryptjs`), set HTTP-only session cookie |
+| `POST` | `/api/auth/login` | Public (Rate-limited) | Verify email & password, set HTTP-only session cookie |
+| `POST` | `/api/auth/logout` | Public | Increment `tokenVersion` server-side (if authenticated) and clear cookie |
+| `GET` | `/api/auth/me` | Protected | Return current authenticated user profile |
 
 ### Trips & Participants (`/api/trips`)
 
-| Method | Endpoint | Purpose |
-|---|---|---|
-| `POST` | `/api/trips` | Create a new trip with validated dates and optional initial participants |
-| `GET` | `/api/trips` | Retrieve all trips with aggregated `totalExpensesPaise` and `expenseCount` |
-| `GET` | `/api/trips/:id` | Retrieve a single trip by MongoDB ObjectId |
-| `POST` | `/api/trips/:id/participants` | Add a participant to a trip (rejects case-insensitive duplicates) |
-| `DELETE` | `/api/trips/:id/participants/:participantId` | Remove an unreferenced participant (blocked if used in expenses/repayments) |
+| Method | Endpoint | Access | Purpose |
+|---|---|---|---|
+| `POST` | `/api/trips` | Protected | Create a trip owned by `req.user._id` |
+| `GET` | `/api/trips` | Protected | List trips owned by `req.user._id` with aggregated expense totals |
+| `GET` | `/api/trips/:id` | Protected (Owner) | Get one owned trip by ID |
+| `POST` | `/api/trips/:id/participants` | Protected (Owner) | Add friend to owned trip (case-insensitive unique check) |
+| `DELETE` | `/api/trips/:id/participants/:participantId` | Protected (Owner) | Remove friend if not referenced by expenses/repayments |
 
 ### Expenses (`/api/trips/:tripId/expenses`)
 
-| Method | Endpoint | Purpose |
-|---|---|---|
-| `POST` | `/api/trips/:tripId/expenses` | Validate and create an `equal`, `subset`, or `itemized` expense |
-| `GET` | `/api/trips/:tripId/expenses` | Retrieve all expenses belonging to a trip |
-| `GET` | `/api/trips/:tripId/expenses/:expenseId` | Retrieve one specific expense by ID |
-| `DELETE` | `/api/trips/:tripId/expenses/:expenseId` | Delete an expense if no repayments exist on that trip |
+| Method | Endpoint | Access | Purpose |
+|---|---|---|---|
+| `POST` | `/api/trips/:tripId/expenses` | Protected (Owner) | Validate splits server-side and save expense |
+| `GET` | `/api/trips/:tripId/expenses` | Protected (Owner) | Retrieve all expenses for owned trip |
+| `GET` | `/api/trips/:tripId/expenses/:expenseId` | Protected (Owner) | Retrieve single expense in owned trip |
+| `DELETE` | `/api/trips/:tripId/expenses/:expenseId` | Protected (Owner) | Delete expense if trip has no recorded repayments |
 
 ### Repayments (`/api/repayments`)
 
-| Method | Endpoint | Purpose |
-|---|---|---|
-| `POST` | `/api/repayments` | Validate and record a partial or full repayment without overpayment |
-| `GET` | `/api/repayments/trip/:tripId` | Retrieve all recorded repayments for a trip |
-| `GET` | `/api/repayments/trip/:tripId/pair/:fromParticipantId/:toParticipantId` | Retrieve repayments and remaining balance summary for one settlement pair |
+| Method | Endpoint | Access | Purpose |
+|---|---|---|---|
+| `POST` | `/api/repayments` | Protected (Owner) | Record partial/full repayment with overpayment & concurrency checks |
+| `GET` | `/api/repayments/trip/:tripId` | Protected (Owner) | Retrieve repayment history for owned trip |
+| `GET` | `/api/repayments/trip/:tripId/pair/:fromParticipantId/:toParticipantId` | Protected (Owner) | Retrieve repayment summary and logs for one settlement pair |
+
+---
+
+## Authentication, Security & Legacy Data Safety
+
+- **Passwords:** Hashed with `bcryptjs` (`12` salt rounds); never returned in JSON responses.
+- **Sessions & Cookies:** Signed JWT stored in HTTP-only cookie `transplit_token` (`SameSite=None; Secure` across separate Render/Vercel HTTPS origins; `SameSite=Lax` locally on HTTP). `POST /api/auth/logout` bumps `user.tokenVersion` in MongoDB to invalidate replayed tokens. Note that `SameSite=None; Secure` requires browsers that permit cross-site cookies across separate domains (`*.vercel.app` and `*.onrender.com`).
+- **CSRF Protection:** CORS allows credentials only from the `CLIENT_URL` allowlist (`Vary: Origin`), and `createOriginValidationMiddleware` rejects state-changing requests (`POST`, `DELETE`) arriving from disallowed origins or missing `Origin`/`Referer` headers on cookie-authenticated browser/form requests with `403`, while preserving legitimate non-browser API clients.
+- **Rate Limiting:** Failed logins are rate-limited (`5` attempts per IP+email / `25` per IP per `15` min window -> `429`), with expired bucket pruning.
+- **Legacy Data Migration Approach:** Existing pre-authentication MongoDB documents retain `userId: null` (default). They are preserved intact without deletion or automatic assignment to newly registered users, excluded from `GET /api/trips`, and blocked with `403 Forbidden` until explicitly mapped to a verified user account ID.
 
 ---
 
 ## Testing
 
-### Commands
-
-**Frontend (run inside `frontend/`):**
+### Frontend Tests, Lint & Build
 
 ```bash
+cd frontend
 npm test
 npm run lint
 npm run build
 ```
 
-**Backend (run inside `backend/`):**
+### Backend Integration & Unit Tests
 
 ```bash
+cd backend
 npm test
 ```
 
-> **Note:** Backend integration tests in `backend/tests/` connect via `MONGO_URI` in `backend/.env` and execute exclusively against the isolated `transplit_test` database, cleaning up test documents without touching user trip data.
-
-### Covered Test Areas
-- **Currency utilities:** Rupee-to-paise parsing, two-decimal enforcement, Indian currency formatting, and safe-integer bounds.
-- **Equal & subset splitting:** Divisible splits, deterministic remainder paise distribution, smallest valid amount (`₹0.01`), subset exclusion, and invalid/outsider rejection.
-- **Itemized GST calculation:** All GST slabs (`0%`, `5%`, `12%`, `18%`, `28%`), half-up integer rounding, non-consumer exclusion, and official Arunachal worked restaurant example (`₹1,110`).
-- **Balance & settlement engine:** Multi-payer accumulation, non-payer handling, zero-sum consistency, exact minimum-transfer optimality vs greedy counterexamples, and large-group (`> 14`) fallback.
-- **Repayment calculations & concurrency:** Partial/full repayments, overpayment rejection, invalid payment method rejection, and in-process per-pair serialization against concurrent overpayments.
-- **Expense & trip validation:** Form input/filter/sort/grouping helpers and backend API validation rejecting tampered splits, invalid calendar dates, duplicate participants, and referenced participant deletion.
-
-### Latest Verified Results
-- **Frontend unit tests (`npm test`):** `6` suites, `24` tests passed, `0` failed.
-- **Backend integration & planner tests (`npm test`):** `4` suites, `6` tests passed, `0` failed.
-- **Frontend lint (`oxlint`):** `0` warnings, `0` errors across `32` files.
-- **Frontend production build (`vite build`):** Succeeded cleanly (`54` modules transformed).
+*(Backend integration tests connect via `MONGO_URI` in `backend/.env` strictly to the isolated `transplit_test` database and clean up test documents afterward without touching production records.)*
 
 ---
 
-## Environment Variables and Security
+## Existing Deployment
 
-| Variable | Location | Purpose |
-|---|---|---|
-| `VITE_API_URL` | `frontend/.env` | Base URL for backend API requests (only `VITE_`-prefixed variables are exposed to browser code) |
-| `PORT` | `backend/.env` | Express server port (defaults to `5000`) |
-| `MONGO_URI` | `backend/.env` | MongoDB connection string (backend-only; never exposed to frontend) |
-| `CLIENT_URL` | `backend/.env` | Allowed CORS origin for browser requests (defaults to `http://localhost:5173`) |
-
-- `.gitignore` excludes `.env`, `.env.local`, `.env.*.local`, `node_modules/`, and `dist/` from version control.
-- Use `.env.example` files strictly as placeholder templates; never commit real credentials or database URLs.
+Transplit uses these existing production services (no duplicate services needed):
+- **GitHub Repository:** https://github.com/RohithKumar-2007/Transplit
+- **Frontend (Vercel):** https://transplit-expense-splitter.vercel.app (Root: `frontend`, Output: `dist`, `VITE_API_URL` set to the Render backend URL; `frontend/vercel.json` handles SPA routing for `/login`, `/register`, `/account`, and `/trips/:id`)
+- **Backend (Render):** https://transplit-backend.onrender.com (Root: `backend`, Build: `npm install`, Start: `npm start`, Health Check: `/health`, Env Vars: `PORT=10000`, `MONGO_URI`, `CLIENT_URL=https://transplit-expense-splitter.vercel.app`, `JWT_SECRET`)
+- **Database (MongoDB Atlas):** Dedicated `transplit` database.
 
 ---
 
-## Current Limitations and Future Improvements
+## Current Limitations
 
-### Current Limitations
-- No user authentication, login, or multi-user access control; the profile indicator (`Rohith Kumar`) is static.
-- `Dashboard` and `My Trips` sidebar items both route to `/`.
-- No frontend UI for editing trips or editing/deleting existing expenses (`DELETE /api/trips/:tripId/expenses/:expenseId` exists on the backend API only).
-- Exact minimum-transfer DP optimization supports up to `14` unmatched non-zero balances after exact pair elimination, using deterministic greedy fallback above that count.
-- Repayment concurrency serialization uses an in-process Node mutex appropriate for single-instance deployment rather than distributed locks across multiple servers.
-- Repayments track user-confirmed settlements and do not execute real UPI or bank transfers.
-
-### Future Improvements
-- User authentication and shared collaborative multi-user trips.
-- Frontend edit and delete controls for trips and saved expenses.
-- Exportable trip expense and settlement summaries (PDF/CSV).
-- Payment link helpers or verified gateway integration if payment execution is added later.
+- **Cross-Origin Cookie Compatibility (`SameSite=None; Secure`):** Because the Vercel frontend and Render backend run on separate domains, browsers or strict privacy settings that block third-party cookies (for example Safari/WebKit with Prevent Cross-Site Tracking enabled, Firefox Enhanced Tracking Protection Strict mode, or Brave Shields) may prevent cross-origin session cookies from persisting across page reloads unless both services share a custom parent domain.
+- **Single-Instance Rate Limiter & Repayment Lock:** Login rate limiting and per-pair repayment concurrency serialization run in memory, appropriate for a single Render instance rather than horizontal multi-instance scaling.
+- **Manual Repayment Recording:** Repayments record user-confirmed transfers in Transplit's ledger only and do not initiate real UPI or bank transfers.
+- **Unmapped Legacy Trips:** Pre-authentication MongoDB records (`userId: null`) stay inaccessible to newly registered users until explicitly assigned offline.
+- **Trip / Expense Editing UI:** No frontend UI currently exists to edit or delete trips or saved expenses (`DELETE /api/trips/:tripId/expenses/:expenseId` exists on the backend API only).
+- **Exact Settlement DP Bound:** Exact minimum-transfer optimization applies up to `14` unmatched non-zero balances; larger groups use deterministic greedy fallback while settling all balances to zero.
 
 ---
-
-## Author and Repository
 
 **Developed by:** Rohith Kumar S.
-
-**GitHub Repository:** https://github.com/RohithKumar-2007/Transplit

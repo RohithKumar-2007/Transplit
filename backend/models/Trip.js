@@ -11,6 +11,12 @@ const participantSchema = new mongoose.Schema({
 
 const tripSchema = new mongoose.Schema(
   {
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+      index: true,
+    },
     name: {
       type: String,
       required: [true, 'Trip name is required'],
@@ -20,8 +26,9 @@ const tripSchema = new mongoose.Schema(
     },
     destination: {
       type: String,
-      required: [true, 'Destination is required'],
       trim: true,
+      default: '',
+      maxlength: [120, 'Destination cannot exceed 120 characters'],
     },
     startDate: {
       type: Date,

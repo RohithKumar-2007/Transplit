@@ -153,6 +153,10 @@ function RepaymentForm({
         </div>
 
         <form className="trip-form" onSubmit={handleSubmit} noValidate>
+          <p className="repayment-record-disclaimer" role="note">
+            Recording a repayment only updates Transplit&apos;s records — it does not transfer actual money.
+          </p>
+
           {submitError && (
             <div className="form-alert" role="alert">
               {submitError}

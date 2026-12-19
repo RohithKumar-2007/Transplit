@@ -97,10 +97,7 @@ function BalanceDashboard({
 
       const { sumOfTotalPaid, sumOfTotalShares, sumOfNetBalances } =
         verifyNetBalancesConsistency(netBalances);
-      const { totalOutgoingPaise, totalIncomingPaise } = verifySettlementsResult(
-        netBalances,
-        settlements
-      );
+      const { totalOutgoingPaise } = verifySettlementsResult(netBalances, settlements);
 
       const sumPaidCheck = paidTotals.reduce((sum, entry) => sum + entry.totalPaidPaise, 0);
       const sumShareCheck = shareTotals.reduce((sum, entry) => sum + entry.totalSharePaise, 0);
@@ -113,25 +110,6 @@ function BalanceDashboard({
         sumOfNetBalances !== 0
       ) {
         throw new Error('Trip balance totals failed consistency verification.');
-      }
-
-      let totalOwedPaise = 0;
-      let totalReceivablePaise = 0;
-
-      for (const entry of netBalances) {
-        if (entry.netBalancePaise < 0) {
-          totalOwedPaise += -entry.netBalancePaise;
-        } else if (entry.netBalancePaise > 0) {
-          totalReceivablePaise += entry.netBalancePaise;
-        }
-      }
-
-      if (
-        totalOwedPaise !== totalReceivablePaise ||
-        totalOutgoingPaise !== totalOwedPaise ||
-        totalIncomingPaise !== totalReceivablePaise
-      ) {
-        throw new Error('Settlement totals failed consistency verification.');
       }
 
       const repaymentTracking =
@@ -157,9 +135,6 @@ function BalanceDashboard({
         settlements,
         settlementStrategy,
         exactParticipantLimit,
-        totalOwedPaise,
-        totalReceivablePaise,
-        totalSettlementPaise: totalOutgoingPaise,
         repaymentTracking,
       };
     } catch {
@@ -179,14 +154,14 @@ function BalanceDashboard({
     if (onRepaymentRecorded) {
       await onRepaymentRecorded(savedRepayment);
     }
-    setRepaymentConfirmation('Repayment recorded successfully!');
+    setRepaymentConfirmation('Repayment recorded in Transplit!');
   };
 
   if (loading) {
     return (
       <div className="balance-empty-state" role="status" aria-live="polite">
         <div className="loading-spinner" aria-hidden="true" />
-        <p className="state-title">Calculating trip balances...</p>
+        <p className="state-title">Calculating balances...</p>
       </div>
     );
   }
@@ -203,7 +178,10 @@ function BalanceDashboard({
   if (dashboardState.status === 'empty') {
     return (
       <div className="balance-empty-state">
-        <p className="state-title">No expenses yet. Add your first expense to see the trip balance.</p>
+        <p className="state-title">No expenses yet</p>
+        <p className="state-description">
+          Add an expense to see what each person paid, owes, or should receive.
+        </p>
       </div>
     );
   }
@@ -214,101 +192,84 @@ function BalanceDashboard({
     settlements,
     settlementStrategy,
     exactParticipantLimit,
-    totalOwedPaise,
-    totalReceivablePaise,
     repaymentTracking,
   } = dashboardState;
 
-  const {
-    trackers,
-    totalRepaidPaise,
-    totalRemainingPaise,
-    pendingCount,
-    allCompleted,
-  } = repaymentTracking;
+  const { trackers, allCompleted } = repaymentTracking;
 
   return (
     <div className="balance-dashboard">
-      {/* Trip Summary Cards */}
-      <div className="balance-summary-grid" role="region" aria-label="Trip balance summary">
-        <div className="balance-summary-card balance-summary-card--highlight">
-          <span className="balance-summary-label">Total Expenditure</span>
-          <span className="balance-summary-value">{formatCurrency(totalExpenditurePaise)}</span>
-        </div>
-
-        <div className="balance-summary-card">
-          <span className="balance-summary-label">Total Participants</span>
-          <span className="balance-summary-value">{participants.length}</span>
-        </div>
-
-        <div className="balance-summary-card">
-          <span className="balance-summary-label">Total Expenses</span>
-          <span className="balance-summary-value">{expenses.length}</span>
-        </div>
-
-        <div className="balance-summary-card">
-          <span className="balance-summary-label">Pending Settlements</span>
-          <span className="balance-summary-value">{pendingCount}</span>
-        </div>
+      <div className="balance-total-strip">
+        <span className="balance-total-label">Total trip spending</span>
+        <strong className="balance-total-value">{formatCurrency(totalExpenditurePaise)}</strong>
       </div>
 
-      {/* Individual Participant Balances (unchanged by repayments) */}
+      {/* Simple Participant Balance Table */}
       <div className="balance-subsection">
         <div className="balance-subsection-header">
-          <h4 className="balance-subsection-title">Participant Balances</h4>
+          <h3 className="balance-subsection-title">Participant Balances</h3>
         </div>
 
-        <div className="balance-participants-grid">
-          {netBalances.map((entry) => {
-            const meta = STATUS_META[entry.status] || STATUS_META.settled;
+        <div className="balance-legend" aria-label="Balance status explanation">
+          <span>
+            <strong className="legend-tag legend-tag--gets-back">Gets back:</strong> should receive money
+          </span>
+          <span>
+            <strong className="legend-tag legend-tag--owes">Owes:</strong> needs to pay money
+          </span>
+          <span>
+            <strong className="legend-tag legend-tag--settled">Settled:</strong> nothing pending
+          </span>
+        </div>
 
-            return (
-              <div key={entry.participantId} className="balance-participant-card">
-                <div className="balance-participant-top">
-                  <div className="balance-participant-identity">
-                    <span className="participant-avatar participant-avatar--sm" aria-hidden="true">
-                      {getParticipantInitials(entry.name)}
-                    </span>
-                    <span className="participant-name">{entry.name}</span>
-                  </div>
+        <div className="balance-table-card">
+          <table className="balance-table">
+            <thead>
+              <tr>
+                <th scope="col">Participant</th>
+                <th scope="col" className="num-col">Paid</th>
+                <th scope="col" className="num-col">Share</th>
+                <th scope="col" className="num-col">Net Balance</th>
+              </tr>
+            </thead>
+            <tbody>
+              {netBalances.map((entry) => {
+                const meta = STATUS_META[entry.status] || STATUS_META.settled;
 
-                  <span className={`balance-status-badge ${meta.badgeClass}`}>
-                    {meta.label}
-                  </span>
-                </div>
-
-                <div className="balance-participant-metrics">
-                  <div className="balance-metric">
-                    <span className="balance-metric-label">Total Paid</span>
-                    <span className="balance-metric-value">
+                return (
+                  <tr key={entry.participantId}>
+                    <td data-label="Participant">
+                      <div className="balance-table-person">
+                        <span className="participant-avatar participant-avatar--sm" aria-hidden="true">
+                          {getParticipantInitials(entry.name)}
+                        </span>
+                        <span className="participant-name">{entry.name}</span>
+                        <span className={`balance-status-badge ${meta.badgeClass}`}>
+                          {meta.label}
+                        </span>
+                      </div>
+                    </td>
+                    <td data-label="Paid" className="num-col">
                       {formatCurrency(entry.totalPaidPaise)}
-                    </span>
-                  </div>
-
-                  <div className="balance-metric">
-                    <span className="balance-metric-label">Actual Share</span>
-                    <span className="balance-metric-value">
+                    </td>
+                    <td data-label="Share" className="num-col">
                       {formatCurrency(entry.totalSharePaise)}
-                    </span>
-                  </div>
-
-                  <div className="balance-metric">
-                    <span className="balance-metric-label">Net Balance</span>
-                    <span className={`balance-metric-value ${meta.valueClass}`}>
+                    </td>
+                    <td data-label="Net Balance" className={`num-col balance-net-cell ${meta.valueClass}`}>
                       {formatSignedNetBalance(entry.netBalancePaise)}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       </div>
 
-      {/* Suggested Settlements & Repayment Tracking */}
+      {/* Simple Settlement Suggestions & Record Repayment */}
       <div className="balance-subsection">
         <div className="balance-subsection-header">
-          <h4 className="balance-subsection-title">Suggested Settlements &amp; Repayments</h4>
+          <h3 className="balance-subsection-title">Suggested Settlements</h3>
           {settlements.length > 0 && !repaymentsLoading && !repaymentsError && !allCompleted && (
             <button
               type="button"
@@ -319,6 +280,10 @@ function BalanceDashboard({
             </button>
           )}
         </div>
+
+        <p className="repayment-record-disclaimer" role="note">
+          Recording a repayment only updates Transplit&apos;s records — it does not transfer actual money.
+        </p>
 
         {repaymentConfirmation && (
           <div className="success-banner" role="status" aria-live="polite">
@@ -334,35 +299,9 @@ function BalanceDashboard({
           </div>
         )}
 
-        <div className="settlement-summary-bar" role="region" aria-label="Settlement summary">
-          <div className="settlement-summary-item">
-            <span className="settlement-summary-label">Total Owed</span>
-            <span className="settlement-summary-value">{formatCurrency(totalOwedPaise)}</span>
-          </div>
-
-          <div className="settlement-summary-item">
-            <span className="settlement-summary-label">Total Receivable</span>
-            <span className="settlement-summary-value">{formatCurrency(totalReceivablePaise)}</span>
-          </div>
-
-          <div className="settlement-summary-item">
-            <span className="settlement-summary-label">Total Repaid</span>
-            <span className="settlement-summary-value">
-              {repaymentsLoading || repaymentsError ? '—' : formatCurrency(totalRepaidPaise)}
-            </span>
-          </div>
-
-          <div className="settlement-summary-item">
-            <span className="settlement-summary-label">Remaining Balance</span>
-            <span className="settlement-summary-value">
-              {repaymentsLoading || repaymentsError ? '—' : formatCurrency(totalRemainingPaise)}
-            </span>
-          </div>
-        </div>
-
         {settlements.length > 0 && settlementStrategy === 'greedy_fallback' && (
           <p className="state-description" role="note">
-            Heuristic settlement plan applied because more than {exactParticipantLimit} unmatched balances are active; all balances still settle to ₹0.00.
+            Using greedy matching because more than {exactParticipantLimit} unmatched balances are active; all balances still settle to ₹0.00.
           </p>
         )}
 
@@ -374,7 +313,7 @@ function BalanceDashboard({
         ) : repaymentsLoading ? (
           <div className="balance-empty-state" role="status" aria-live="polite">
             <div className="loading-spinner" aria-hidden="true" />
-            <p className="state-title">Loading settlement repayment status...</p>
+            <p className="state-title">Loading repayment status...</p>
           </div>
         ) : repaymentsError ? (
           <div className="balance-error-state" role="alert">
@@ -403,78 +342,38 @@ function BalanceDashboard({
                 return (
                   <li
                     key={`${tracker.fromParticipantId}-${tracker.toParticipantId}`}
-                    className="settlement-tracker-card"
+                    className="simple-settlement-card"
                   >
-                    <div className="settlement-tracker-top">
-                      <div className="settlement-pair-heading">
-                        <span>{tracker.fromName}</span>
-                        <span className="settlement-pair-arrow" aria-hidden="true">→</span>
-                        <span>{tracker.toName}</span>
-                      </div>
-
-                      <div className="settlement-tracker-actions">
-                        <span className={`repayment-status-badge ${statusMeta.badgeClass}`}>
-                          {statusMeta.label}
-                        </span>
-
-                        {tracker.status !== 'paid' && (
-                          <button
-                            type="button"
-                            className="btn-record-repayment"
-                            onClick={() => handleOpenRepaymentModal(tracker)}
-                          >
-                            Record Repayment
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="settlement-tracker-metrics">
-                      <div className="repayment-metric-box">
-                        <span className="repayment-metric-label">Original Amount</span>
-                        <span className="repayment-metric-value">
+                    <div className="simple-settlement-main">
+                      <p className="simple-settlement-sentence">
+                        <strong>{tracker.fromName}</strong> pays <strong>{tracker.toName}</strong>{' '}
+                        <span className="simple-settlement-amount">
                           {formatCurrency(tracker.originalAmountPaise)}
                         </span>
-                      </div>
+                      </p>
 
-                      <div className="repayment-metric-box">
-                        <span className="repayment-metric-label">Total Repaid</span>
-                        <span className="repayment-metric-value">
-                          {formatCurrency(tracker.totalRepaidPaise)}
-                        </span>
-                      </div>
-
-                      <div className="repayment-metric-box">
-                        <span className="repayment-metric-label">Remaining</span>
-                        <span
-                          className={`repayment-metric-value ${
-                            tracker.remainingAmountPaise > 0
-                              ? 'repayment-metric-value--remaining'
-                              : 'repayment-metric-value--cleared'
-                          }`}
-                        >
-                          {formatCurrency(tracker.remainingAmountPaise)}
-                        </span>
-                      </div>
+                      {tracker.totalRepaidPaise > 0 && (
+                        <p className="simple-settlement-progress-text">
+                          Paid: {formatCurrency(tracker.totalRepaidPaise)} · Remaining:{' '}
+                          <strong>{formatCurrency(tracker.remainingAmountPaise)}</strong>
+                        </p>
+                      )}
                     </div>
 
-                    <div className="repayment-progress-wrap">
-                      <div
-                        className="repayment-progress-track"
-                        role="progressbar"
-                        aria-valuenow={tracker.progressPercent}
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        aria-label={`Repayment completion for ${tracker.fromName} to ${tracker.toName}`}
-                      >
-                        <div
-                          className="repayment-progress-fill"
-                          style={{ width: `${tracker.progressPercent}%` }}
-                        />
-                      </div>
-                      <span className="repayment-progress-label">
-                        {tracker.progressPercent}% repaid
+                    <div className="settlement-tracker-actions">
+                      <span className={`repayment-status-badge ${statusMeta.badgeClass}`}>
+                        {statusMeta.label}
                       </span>
+
+                      {tracker.status !== 'paid' && (
+                        <button
+                          type="button"
+                          className="btn-record-repayment"
+                          onClick={() => handleOpenRepaymentModal(tracker)}
+                        >
+                          Record Repayment
+                        </button>
+                      )}
                     </div>
                   </li>
                 );
@@ -485,24 +384,21 @@ function BalanceDashboard({
       </div>
 
       {/* Repayment History */}
-      <div className="balance-subsection">
-        <div className="balance-subsection-header">
-          <h4 className="balance-subsection-title">Repayment History</h4>
-          {!repaymentsLoading && !repaymentsError && (
-            <span className="details-count-badge">
-              {repayments.length} {repayments.length === 1 ? 'repayment' : 'repayments'}
-            </span>
-          )}
-        </div>
+      {(repaymentsLoading || repaymentsError || repayments.length > 0) && (
+        <div className="balance-subsection">
+          <div className="balance-subsection-header">
+            <h3 className="balance-subsection-title">Repayment History</h3>
+          </div>
 
-        <RepaymentHistory
-          repayments={repayments}
-          participants={participants}
-          loading={repaymentsLoading}
-          error={repaymentsError}
-          onRetry={onRetryRepayments}
-        />
-      </div>
+          <RepaymentHistory
+            repayments={repayments}
+            participants={participants}
+            loading={repaymentsLoading}
+            error={repaymentsError}
+            onRetry={onRetryRepayments}
+          />
+        </div>
+      )}
 
       {repaymentModalOpen && (
         <RepaymentForm

@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { isTripOwnedByUser } = require('../middleware/authMiddleware');
 const Expense = require('../models/Expense');
 const Repayment = require('../models/Repayment');
 const Trip = require('../models/Trip');
@@ -299,6 +300,13 @@ const createExpense = async (req, res) => {
       });
     }
 
+    if (!isTripOwnedByUser(trip, req.user._id)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access denied: you do not own this trip',
+      });
+    }
+
     const {
       title,
       amountPaise,
@@ -409,6 +417,7 @@ const createExpense = async (req, res) => {
     }
 
     const expense = new Expense({
+      userId: req.user._id,
       tripId,
       title: title.trim(),
       amountPaise,
@@ -454,6 +463,13 @@ const getTripExpenses = async (req, res) => {
       });
     }
 
+    if (!isTripOwnedByUser(trip, req.user._id)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access denied: you do not own this trip',
+      });
+    }
+
     const expenses = await Expense.find({ tripId }).sort({ expenseDate: -1, createdAt: -1 });
 
     return res.status(200).json({
@@ -490,6 +506,13 @@ const getExpenseById = async (req, res) => {
       return res.status(404).json({
         success: false,
         message: 'Trip not found',
+      });
+    }
+
+    if (!isTripOwnedByUser(trip, req.user._id)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access denied: you do not own this trip',
       });
     }
 
@@ -534,6 +557,13 @@ const deleteExpense = async (req, res) => {
       return res.status(404).json({
         success: false,
         message: 'Trip not found',
+      });
+    }
+
+    if (!isTripOwnedByUser(trip, req.user._id)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access denied: you do not own this trip',
       });
     }
 

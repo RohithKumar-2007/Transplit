@@ -98,6 +98,12 @@ const itemSchema = new mongoose.Schema(
 
 const expenseSchema = new mongoose.Schema(
   {
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+      index: true,
+    },
     tripId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Trip',

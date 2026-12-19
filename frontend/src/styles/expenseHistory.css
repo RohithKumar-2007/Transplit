@@ -1,92 +1,26 @@
-/* Expense History Container */
+/* Simplified Expense History */
 .expense-history {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 14px;
 }
 
-/* Search, Category Filter & Date Sort Controls */
-.history-controls {
-  display: grid;
-  grid-template-columns: minmax(0, 1.6fr) repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  align-items: center;
-}
-
-.history-search-wrap {
-  position: relative;
+.history-search-row {
   display: flex;
   align-items: center;
-}
-
-.history-search-icon {
-  position: absolute;
-  left: 12px;
-  color: var(--color-text-muted);
-  pointer-events: none;
 }
 
 .history-search-input {
-  padding-left: 36px;
+  width: 100%;
 }
 
-.history-select {
-  cursor: pointer;
-}
-
-/* Timeline Date Groups */
-.timeline-groups {
-  display: flex;
-  flex-direction: column;
-  gap: 22px;
-}
-
-.timeline-group {
+.simple-expense-list {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-.timeline-date-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.timeline-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background-color: var(--color-forest-800);
-  box-shadow: 0 0 0 3px var(--color-forest-100);
-  flex-shrink: 0;
-}
-
-.timeline-date-label {
-  margin: 0;
-  font-size: 0.94rem;
-  font-weight: 700;
-  color: var(--color-forest-900);
-}
-
-.timeline-date-count {
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--color-text-muted);
-}
-
-.timeline-cards {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding-left: 18px;
-  border-left: 2px solid var(--color-border);
-  margin-left: 4px;
-}
-
-/* Individual Expense Timeline Cards */
-.expense-timeline-card {
+.simple-expense-card {
   width: 100%;
   text-align: left;
   font-family: inherit;
@@ -94,40 +28,28 @@
   border-radius: var(--radius-md);
   border: 1px solid var(--color-border);
   background-color: var(--color-cream-50);
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
   cursor: pointer;
   transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.expense-timeline-card:hover {
+.simple-expense-card:hover {
   border-color: var(--color-forest-700);
   background-color: var(--color-surface);
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--shadow-sm);
 }
 
-.expense-card-icon {
-  width: 38px;
-  height: 38px;
-  border-radius: var(--radius-sm);
-  background-color: var(--color-forest-100);
-  color: var(--color-forest-800);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
+.simple-expense-card:focus-visible {
+  outline: 2px solid var(--color-forest-800);
+  outline-offset: 2px;
 }
 
-.expense-card-content {
-  flex: 1;
-  min-width: 0;
+.simple-expense-main {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
-.expense-card-top {
+.simple-expense-top {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -135,48 +57,37 @@
   flex-wrap: wrap;
 }
 
-.expense-card-title {
+.simple-expense-title {
   font-size: 1rem;
   font-weight: 700;
   color: var(--color-forest-900);
   overflow-wrap: anywhere;
 }
 
-.expense-card-amount {
+.simple-expense-amount {
   font-size: 1.04rem;
   font-weight: 700;
   color: var(--color-forest-800);
   flex-shrink: 0;
 }
 
-.expense-card-sub {
-  font-size: 0.84rem;
+.simple-expense-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.88rem;
   color: var(--color-text-secondary);
 }
 
-.expense-card-bottom {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-top: 2px;
-}
-
-.expense-card-payer {
-  font-size: 0.86rem;
-  font-weight: 600;
+.simple-expense-meta strong {
   color: var(--color-text-primary);
-  overflow-wrap: anywhere;
 }
 
-.expense-split-pill {
-  padding: 3px 10px;
-  border-radius: var(--radius-pill);
-  background-color: var(--color-forest-100);
-  color: var(--color-forest-800);
-  font-size: 0.76rem;
+.simple-expense-split {
+  font-size: 0.82rem;
   font-weight: 600;
+  color: var(--color-forest-800);
 }
 
 /* Error State */
@@ -196,26 +107,8 @@
   color: var(--color-danger-text);
 }
 
-/* Responsive Breakpoints */
-@media (max-width: 767px) {
-  .history-controls {
-    grid-template-columns: 1fr;
-  }
-}
-
 @media (max-width: 479px) {
-  .timeline-cards {
-    padding-left: 10px;
-    margin-left: 2px;
-  }
-
-  .expense-timeline-card {
-    padding: 12px 14px;
-    gap: 10px;
-  }
-
-  .expense-card-icon {
-    width: 32px;
-    height: 32px;
+  .simple-expense-card {
+    padding: 14px;
   }
 }
