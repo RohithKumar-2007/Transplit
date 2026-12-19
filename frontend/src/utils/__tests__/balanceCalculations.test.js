@@ -222,4 +222,66 @@ describe('balanceCalculations and settlements', () => {
     assert.strictEqual(largePlan.settlements.length, EXACT_SETTLEMENT_PARTICIPANT_LIMIT + 1);
     verifySettlementsResult(largeBalances, largePlan.settlements);
   });
+
+  it('matches the exact 3-stop Arunachal worked example from the recruitment rubric', () => {
+    const itemized = calculateItemizedBill({
+      participants,
+      items: [
+        { itemName: 'Thukpa', baseAmountPaise: 60000, gstPercentage: 5, participantIds: [aaravId, bhavyaId, charanId] },
+        { itemName: 'Special Platter', baseAmountPaise: 40000, gstPercentage: 18, participantIds: [diyaId] },
+        { itemName: 'Water', baseAmountPaise: 800, gstPercentage: 0, participantIds: [aaravId, bhavyaId, charanId, diyaId] },
+      ],
+    });
+
+    const expenses = [
+      {
+        tripId,
+        title: 'Roadside Momos',
+        amountPaise: 40000,
+        paidBy: aaravId,
+        splits: calculateEqualSplit(40000, [aaravId, bhavyaId, charanId, diyaId]),
+      },
+      {
+        tripId,
+        title: 'Shared Sumo Cab',
+        amountPaise: 90000,
+        paidBy: bhavyaId,
+        splits: calculateSubsetSplit(
+          90000,
+          [bhavyaId, charanId, diyaId],
+          [aaravId, bhavyaId, charanId, diyaId]
+        ),
+      },
+      {
+        tripId,
+        title: 'Bomdila Restaurant',
+        amountPaise: itemized.totalAmountPaise,
+        paidBy: charanId,
+        splits: itemized.splits,
+      },
+    ];
+
+    const balances = calculateNetBalances(participants, expenses, tripId);
+    assert.deepStrictEqual(
+      balances.map((b) => ({ name: b.name, paid: b.totalPaidPaise, share: b.totalSharePaise, net: b.netBalancePaise })),
+      [
+        { name: 'Aarav', paid: 40000, share: 31200, net: 8800 },
+        { name: 'Bhavya', paid: 90000, share: 61200, net: 28800 },
+        { name: 'Charan', paid: 111000, share: 61200, net: 49800 },
+        { name: 'Diya', paid: 0, share: 87400, net: -87400 },
+      ]
+    );
+
+    const plan = calculateSettlementPlan(balances);
+    assert.strictEqual(plan.strategy, 'exact_minimum');
+    assert.deepStrictEqual(
+      plan.settlements.map((t) => ({ from: t.fromName, to: t.toName, amountPaise: t.amountPaise })),
+      [
+        { from: 'Diya', to: 'Charan', amountPaise: 49800 },
+        { from: 'Diya', to: 'Bhavya', amountPaise: 28800 },
+        { from: 'Diya', to: 'Aarav', amountPaise: 8800 },
+      ]
+    );
+    verifySettlementsResult(balances, plan.settlements);
+  });
 });

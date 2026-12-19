@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  calculateCustomSplit,
   calculateEqualSplit,
   calculateSubsetSplit,
 } from '../splitCalculations.js';
@@ -87,6 +88,44 @@ describe('splitCalculations', () => {
     assert.throws(
       () => calculateSubsetSplit(1000, ['65a000000000000000000999'], [aarav, bhavya]),
       /must belong to the current trip/i
+    );
+  });
+
+  it('validates custom shares strictly in integer paise and rejects mismatches', () => {
+    const custom = calculateCustomSplit(
+      100000,
+      [
+        { participantId: aarav, amountPaise: 60000 },
+        { participantId: bhavya, amountPaise: 40000 },
+      ],
+      [aarav, bhavya, charan, diya]
+    );
+    assert.deepStrictEqual(custom, [
+      { participantId: aarav, amountPaise: 60000 },
+      { participantId: bhavya, amountPaise: 40000 },
+    ]);
+
+    assert.throws(
+      () =>
+        calculateCustomSplit(
+          100000,
+          [
+            { participantId: aarav, amountPaise: 50000 },
+            { participantId: bhavya, amountPaise: 40000 },
+          ],
+          [aarav, bhavya]
+        ),
+      /must equal the total/i
+    );
+
+    assert.throws(
+      () =>
+        calculateCustomSplit(
+          10000,
+          [{ participantId: aarav, amountPaise: -100 }],
+          [aarav, bhavya]
+        ),
+      /non-negative/i
     );
   });
 });

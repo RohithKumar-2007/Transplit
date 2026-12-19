@@ -162,4 +162,41 @@ describe('Trip Management & Participant APIs', () => {
     assert.strictEqual(noDestRes.body.data.destination, '');
     createdTripIds.push(noDestRes.body.data._id);
   });
+
+  it('supports creator opt-in without duplicates and creator opt-out cleanly', async () => {
+    const optInRes = await requestJson(baseUrl, 'POST', '/api/trips', {
+      name: 'Creator Included Trip',
+      startDate: '2026-12-20',
+      endDate: '2026-12-22',
+      includeCreator: true,
+      participants: [{ name: 'Trip Suite User' }, { name: 'Bhavya' }],
+    }, { cookie });
+    assert.strictEqual(optInRes.status, 201);
+    const optInTripId = optInRes.body.data._id;
+    createdTripIds.push(optInTripId);
+
+    assert.strictEqual(optInRes.body.data.participants.length, 2);
+    const creatorRows = optInRes.body.data.participants.filter((p) => p.isCreator);
+    assert.strictEqual(creatorRows.length, 1);
+    assert.strictEqual(creatorRows[0].name, 'Trip Suite User');
+
+    // Duplicate creator addition via participant endpoint must return 409
+    const dupCreatorRes = await requestJson(baseUrl, 'POST', `/api/trips/${optInTripId}/participants`, {
+      name: 'Someone Else',
+      isCreator: true,
+    }, { cookie });
+    assert.strictEqual(dupCreatorRes.status, 409);
+
+    const optOutRes = await requestJson(baseUrl, 'POST', '/api/trips', {
+      name: 'Organizer Only Trip',
+      startDate: '2026-12-20',
+      endDate: '2026-12-22',
+      includeCreator: false,
+      participants: [{ name: 'Bhavya' }],
+    }, { cookie });
+    assert.strictEqual(optOutRes.status, 201);
+    createdTripIds.push(optOutRes.body.data._id);
+    assert.strictEqual(optOutRes.body.data.participants.length, 1);
+    assert.strictEqual(optOutRes.body.data.participants[0].isCreator, false);
+  });
 });

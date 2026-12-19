@@ -5,7 +5,7 @@ const Repayment = require('../models/Repayment');
 const Trip = require('../models/Trip');
 
 const ALLOWED_CATEGORIES = ['Food', 'Travel', 'Stay', 'Shopping', 'Activities', 'Other'];
-const ALLOWED_SPLIT_TYPES = ['equal', 'subset', 'itemized'];
+const ALLOWED_SPLIT_TYPES = ['equal', 'subset', 'custom', 'itemized'];
 const ALLOWED_GST_RATES = [0, 5, 12, 18, 28];
 
 /**
@@ -280,6 +280,181 @@ const validateSubmittedSplits = ({ amountPaise, splitType, splits, tripParticipa
   return null;
 };
 
+/**
+ * Normalize an expense date input into a valid UTC Date instance.
+ * Strict YYYY-MM-DD strings are anchored to UTC midnight without calendar rollover.
+ */
+const normalizeExpenseDate = (expenseDate) => {
+  if (expenseDate === undefined) {
+    return { error: null, date: undefined };
+  }
+
+  if (expenseDate === null || typeof expenseDate === 'boolean') {
+    return { error: 'Invalid expense date' };
+  }
+
+  if (typeof expenseDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(expenseDate.trim())) {
+    const [year, month, day] = expenseDate.trim().split('-').map(Number);
+    const parsed = new Date(Date.UTC(year, month - 1, day));
+    if (
+      parsed.getUTCFullYear() !== year ||
+      parsed.getUTCMonth() !== month - 1 ||
+      parsed.getUTCDate() !== day
+    ) {
+      return { error: 'Invalid expense date' };
+    }
+    return { error: null, date: parsed };
+  }
+
+  const parsed = new Date(expenseDate);
+  if (Number.isNaN(parsed.getTime())) {
+    return { error: 'Invalid expense date' };
+  }
+
+  return { error: null, date: parsed };
+};
+
+/**
+ * Validate and normalize expense fields for both create and update operations.
+ */
+const validateAndPrepareExpensePayload = ({ body, trip }) => {
+  const {
+    title,
+    amountPaise,
+    paidBy,
+    splitType,
+    category,
+    expenseDate,
+    splits,
+    items,
+    notes,
+  } = body || {};
+
+  if (typeof title !== 'string' || title.trim().length === 0) {
+    return { error: 'Expense title is required' };
+  }
+
+  if (!Number.isSafeInteger(amountPaise) || amountPaise <= 0) {
+    return { error: 'Amount must be a positive integer in paise' };
+  }
+
+  if (!ALLOWED_SPLIT_TYPES.includes(splitType)) {
+    return { error: 'Split type must be equal, subset, custom, or itemized' };
+  }
+
+  if (category !== undefined && !ALLOWED_CATEGORIES.includes(category)) {
+    return { error: 'Category must be one of Food, Travel, Stay, Shopping, Activities, or Other' };
+  }
+
+  const dateValidation = normalizeExpenseDate(expenseDate);
+  if (dateValidation.error) {
+    return { error: dateValidation.error };
+  }
+
+  const paidById = paidBy ? String(paidBy) : '';
+  if (!mongoose.Types.ObjectId.isValid(paidById)) {
+    return { error: 'Invalid payer participant ID' };
+  }
+
+  const tripParticipantSet = new Set(trip.participants.map((p) => p._id.toString()));
+  if (!tripParticipantSet.has(paidById)) {
+    return { error: 'Payer must belong to the current trip' };
+  }
+
+  let normalizedSplits = [];
+  let normalizedItems;
+
+  if (splitType === 'itemized') {
+    const itemizedValidation = validateAndNormalizeItemizedBill({
+      amountPaise,
+      items,
+      splits,
+      tripParticipants: trip.participants,
+    });
+
+    if (itemizedValidation.error) {
+      return { error: itemizedValidation.error };
+    }
+
+    normalizedItems = itemizedValidation.normalizedItems;
+    normalizedSplits = itemizedValidation.expectedSplits;
+  } else {
+    const splitValidationError = validateSubmittedSplits({
+      amountPaise,
+      splitType,
+      splits,
+      tripParticipants: trip.participants,
+    });
+
+    if (splitValidationError) {
+      return { error: splitValidationError };
+    }
+
+    normalizedSplits = splits.map((split) => ({
+      participantId: String(split.participantId),
+      amountPaise: split.amountPaise,
+    }));
+  }
+
+  return {
+    error: null,
+    data: {
+      title: title.trim(),
+      amountPaise,
+      paidBy: paidById,
+      splitType,
+      expenseType: splitType === 'itemized' ? 'itemized' : 'standard',
+      category: category ?? (splitType === 'itemized' ? 'Food' : 'Other'),
+      expenseDate: dateValidation.date,
+      splits: normalizedSplits,
+      items: normalizedItems,
+      notes,
+    },
+  };
+};
+
+const serializeSplitsForCompare = (splits = []) =>
+  [...splits]
+    .map((split) => `${String(split.participantId)}:${split.amountPaise}`)
+    .sort()
+    .join('|');
+
+const serializeItemsForCompare = (items = []) =>
+  JSON.stringify(
+    (items || []).map((item) => ({
+      name: item.name,
+      quantity: item.quantity,
+      basePricePaise: item.basePricePaise,
+      gstPercentage: item.gstPercentage,
+      gstPaise: item.gstPaise,
+      totalPaise: item.totalPaise,
+      participantIds: [...(item.participantIds || [])].map(String).sort(),
+    }))
+  );
+
+const haveFinancialFieldsChanged = (existingExpense, prepared) => {
+  if (existingExpense.amountPaise !== prepared.amountPaise) {
+    return true;
+  }
+  if (String(existingExpense.paidBy) !== String(prepared.paidBy)) {
+    return true;
+  }
+  if (existingExpense.splitType !== prepared.splitType) {
+    return true;
+  }
+  if (
+    serializeSplitsForCompare(existingExpense.splits) !== serializeSplitsForCompare(prepared.splits)
+  ) {
+    return true;
+  }
+  if (
+    serializeItemsForCompare(existingExpense.items) !== serializeItemsForCompare(prepared.items)
+  ) {
+    return true;
+  }
+  return false;
+};
+
 // POST /api/trips/:tripId/expenses
 const createExpense = async (req, res) => {
   try {
@@ -307,128 +482,18 @@ const createExpense = async (req, res) => {
       });
     }
 
-    const {
-      title,
-      amountPaise,
-      paidBy,
-      splitType,
-      category,
-      expenseDate,
-      splits,
-      items,
-      notes,
-    } = req.body || {};
-
-    if (typeof title !== 'string' || title.trim().length === 0) {
+    const validation = validateAndPrepareExpensePayload({ body: req.body, trip });
+    if (validation.error) {
       return res.status(400).json({
         success: false,
-        message: 'Expense title is required',
+        message: validation.error,
       });
-    }
-
-    if (!Number.isSafeInteger(amountPaise) || amountPaise <= 0) {
-      return res.status(400).json({
-        success: false,
-        message: 'Amount must be a positive integer in paise',
-      });
-    }
-
-    if (!ALLOWED_SPLIT_TYPES.includes(splitType)) {
-      return res.status(400).json({
-        success: false,
-        message: 'Split type must be equal, subset, or itemized',
-      });
-    }
-
-    if (category !== undefined && !ALLOWED_CATEGORIES.includes(category)) {
-      return res.status(400).json({
-        success: false,
-        message: 'Category must be one of Food, Travel, Stay, Shopping, Activities, or Other',
-      });
-    }
-
-    if (
-      expenseDate !== undefined &&
-      (expenseDate === null ||
-        typeof expenseDate === 'boolean' ||
-        Number.isNaN(new Date(expenseDate).getTime()))
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: 'Invalid expense date',
-      });
-    }
-
-    const paidById = paidBy ? String(paidBy) : '';
-    if (!mongoose.Types.ObjectId.isValid(paidById)) {
-      return res.status(400).json({
-        success: false,
-        message: 'Invalid payer participant ID',
-      });
-    }
-
-    const tripParticipantSet = new Set(trip.participants.map((p) => p._id.toString()));
-    if (!tripParticipantSet.has(paidById)) {
-      return res.status(400).json({
-        success: false,
-        message: 'Payer must belong to the current trip',
-      });
-    }
-
-    let normalizedSplits = [];
-    let normalizedItems;
-
-    if (splitType === 'itemized') {
-      const itemizedValidation = validateAndNormalizeItemizedBill({
-        amountPaise,
-        items,
-        splits,
-        tripParticipants: trip.participants,
-      });
-
-      if (itemizedValidation.error) {
-        return res.status(400).json({
-          success: false,
-          message: itemizedValidation.error,
-        });
-      }
-
-      normalizedItems = itemizedValidation.normalizedItems;
-      normalizedSplits = itemizedValidation.expectedSplits;
-    } else {
-      const splitValidationError = validateSubmittedSplits({
-        amountPaise,
-        splitType,
-        splits,
-        tripParticipants: trip.participants,
-      });
-
-      if (splitValidationError) {
-        return res.status(400).json({
-          success: false,
-          message: splitValidationError,
-        });
-      }
-
-      normalizedSplits = splits.map((split) => ({
-        participantId: String(split.participantId),
-        amountPaise: split.amountPaise,
-      }));
     }
 
     const expense = new Expense({
       userId: req.user._id,
       tripId,
-      title: title.trim(),
-      amountPaise,
-      paidBy: paidById,
-      splitType,
-      expenseType: splitType === 'itemized' ? 'itemized' : 'standard',
-      category: category ?? (splitType === 'itemized' ? 'Food' : 'Other'),
-      expenseDate,
-      splits: normalizedSplits,
-      items: normalizedItems,
-      notes,
+      ...validation.data,
     });
 
     const savedExpense = await expense.save();
@@ -440,6 +505,106 @@ const createExpense = async (req, res) => {
     });
   } catch (error) {
     return handleControllerError(res, error, 'Failed to create expense');
+  }
+};
+
+// PUT /api/trips/:tripId/expenses/:expenseId
+const updateExpense = async (req, res) => {
+  try {
+    const { tripId, expenseId } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(tripId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid trip ID',
+      });
+    }
+
+    if (!mongoose.Types.ObjectId.isValid(expenseId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid expense ID',
+      });
+    }
+
+    const trip = await Trip.findById(tripId);
+    if (!trip) {
+      return res.status(404).json({
+        success: false,
+        message: 'Trip not found',
+      });
+    }
+
+    if (!isTripOwnedByUser(trip, req.user._id)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access denied: you do not own this trip',
+      });
+    }
+
+    const existingExpense = await Expense.findOne({ _id: expenseId, tripId });
+    if (!existingExpense) {
+      return res.status(404).json({
+        success: false,
+        message: 'Expense not found',
+      });
+    }
+
+    const validation = validateAndPrepareExpensePayload({ body: req.body, trip });
+    if (validation.error) {
+      return res.status(400).json({
+        success: false,
+        message: validation.error,
+      });
+    }
+
+    const prepared = validation.data;
+    const financialChanged = haveFinancialFieldsChanged(existingExpense, prepared);
+    const resetRepayments =
+      req.body?.resetRepayments === true || req.query?.resetRepayments === 'true';
+
+    let clearedRepaymentsCount = 0;
+    if (financialChanged) {
+      const existingRepaymentCount = await Repayment.countDocuments({ tripId });
+      if (existingRepaymentCount > 0) {
+        if (!resetRepayments) {
+          return res.status(409).json({
+            success: false,
+            code: 'REPAYMENTS_EXIST',
+            requiresRepaymentReset: true,
+            repaymentCount: existingRepaymentCount,
+            message:
+              'Modifying this expense amount, payer, or splits changes balances after repayments were recorded. Confirm clearing existing repayments to update it.',
+          });
+        }
+        const deleteResult = await Repayment.deleteMany({ tripId });
+        clearedRepaymentsCount = deleteResult.deletedCount || 0;
+      }
+    }
+
+    existingExpense.title = prepared.title;
+    existingExpense.amountPaise = prepared.amountPaise;
+    existingExpense.paidBy = prepared.paidBy;
+    existingExpense.splitType = prepared.splitType;
+    existingExpense.expenseType = prepared.expenseType;
+    existingExpense.category = prepared.category;
+    if (prepared.expenseDate !== undefined) {
+      existingExpense.expenseDate = prepared.expenseDate;
+    }
+    existingExpense.splits = prepared.splits;
+    existingExpense.items = prepared.items;
+    existingExpense.notes = prepared.notes;
+
+    const updatedExpense = await existingExpense.save();
+
+    return res.status(200).json({
+      success: true,
+      message: 'Expense updated successfully',
+      data: updatedExpense,
+      clearedRepaymentsCount,
+    });
+  } catch (error) {
+    return handleControllerError(res, error, 'Failed to update expense');
   }
 };
 
@@ -567,26 +732,39 @@ const deleteExpense = async (req, res) => {
       });
     }
 
-    const hasRepayments = await Repayment.exists({ tripId });
-    if (hasRepayments) {
-      return res.status(409).json({
-        success: false,
-        message: 'Cannot delete an expense after repayments have been recorded for this trip',
-      });
-    }
-
-    const deletedExpense = await Expense.findOneAndDelete({ _id: expenseId, tripId });
-    if (!deletedExpense) {
+    const existingExpense = await Expense.findOne({ _id: expenseId, tripId });
+    if (!existingExpense) {
       return res.status(404).json({
         success: false,
         message: 'Expense not found',
       });
     }
 
+    const resetRepayments =
+      req.query?.resetRepayments === 'true' || req.body?.resetRepayments === true;
+    const existingRepaymentCount = await Repayment.countDocuments({ tripId });
+    if (existingRepaymentCount > 0 && !resetRepayments) {
+      return res.status(409).json({
+        success: false,
+        code: 'REPAYMENTS_EXIST',
+        requiresRepaymentReset: true,
+        repaymentCount: existingRepaymentCount,
+        message: 'Cannot delete an expense after repayments have been recorded for this trip',
+      });
+    }
+
+    let clearedRepaymentsCount = 0;
+    if (existingRepaymentCount > 0 && resetRepayments) {
+      const deleteResult = await Repayment.deleteMany({ tripId });
+      clearedRepaymentsCount = deleteResult.deletedCount || 0;
+    }
+
+    await Expense.deleteOne({ _id: expenseId, tripId });
+
     return res.status(200).json({
       success: true,
       message: 'Expense deleted successfully',
-      data: { _id: expenseId },
+      data: { _id: expenseId, clearedRepaymentsCount },
     });
   } catch (error) {
     return handleControllerError(res, error, 'Failed to delete expense');
@@ -597,5 +775,6 @@ module.exports = {
   createExpense,
   getTripExpenses,
   getExpenseById,
+  updateExpense,
   deleteExpense,
 };

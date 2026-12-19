@@ -1,17 +1,34 @@
 import { useMemo, useState } from 'react';
-import { filterAndSortExpenses } from '../utils/expenseHelpers';
+import { EXPENSE_CATEGORIES, filterAndSortExpenses } from '../utils/expenseHelpers';
 import { formatCurrency } from '../utils/currencyUtils';
 import { formatLongIndianDate, getParticipantInitials } from '../utils/tripHelpers';
 import { useModalEscape } from '../utils/useModalEscape';
 import '../styles/expenseHistory.css';
 import '../styles/modal.css';
 
+function getSplitMethodLabel(expense) {
+  if (expense?.splitType === 'itemized' || expense?.expenseType === 'itemized') {
+    return 'Itemized bill';
+  }
+  if (expense?.splitType === 'custom') {
+    return 'Custom shares';
+  }
+  if (expense?.splitType === 'subset') {
+    return 'Selected participants';
+  }
+  return 'Equal split';
+}
+
 function getSplitSummary(expense, participantCount) {
   const splits = Array.isArray(expense?.splits) ? expense.splits : [];
   const shareCount = splits.length;
 
   if (expense?.splitType === 'itemized' || expense?.expenseType === 'itemized') {
-    return `Split among ${shareCount} ${shareCount === 1 ? 'person' : 'people'}`;
+    return `Itemized bill · ${shareCount} ${shareCount === 1 ? 'person' : 'people'}`;
+  }
+
+  if (expense?.splitType === 'custom') {
+    return `Custom shares · ${shareCount} ${shareCount === 1 ? 'person' : 'people'}`;
   }
 
   if (expense?.splitType === 'equal' || (participantCount > 0 && shareCount === participantCount)) {
@@ -21,98 +38,88 @@ function getSplitSummary(expense, participantCount) {
   return `Split among ${shareCount} selected ${shareCount === 1 ? 'person' : 'people'}`;
 }
 
-function ExpenseDetailModal({ expense, participantNameById, participantCount, onClose }) {
-  useModalEscape(Boolean(expense), onClose);
+function DeleteExpenseConfirmModal({
+  expense,
+  repaymentWarning,
+  isDeleting,
+  deleteError,
+  onCancel,
+  onConfirm,
+}) {
+  useModalEscape(Boolean(expense), () => !isDeleting && onCancel(), isDeleting);
 
   if (!expense) {
     return null;
   }
-
-  const payerName = participantNameById.get(expense.paidBy) || 'Unknown friend';
-  const splits = Array.isArray(expense.splits) ? expense.splits : [];
-  const totalAllocatedPaise = splits.reduce((sum, s) => sum + (s.amountPaise || 0), 0);
 
   return (
     <div
       className="modal-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-labelledby="expense-detail-title"
+      aria-labelledby="delete-expense-title"
     >
-      <div className="modal-card modal-card--wide">
+      <div className="modal-card">
         <div className="modal-header">
           <div>
-            <h2 id="expense-detail-title" className="modal-title">{expense.title}</h2>
+            <h2 id="delete-expense-title" className="modal-title">
+              {repaymentWarning ? 'Confirm Repayment Reset' : 'Delete Expense'}
+            </h2>
             <p className="modal-subtitle">
-              Paid by {payerName} · {formatLongIndianDate(expense.expenseDate)}
+              {expense.title} · {formatCurrency(expense.amountPaise)}
             </p>
           </div>
           <button
             type="button"
             className="modal-close-btn"
-            onClick={onClose}
-            aria-label="Close expense details"
+            onClick={onCancel}
+            disabled={isDeleting}
+            aria-label="Close delete confirmation"
           >
             ×
           </button>
         </div>
 
-        <div className="expense-detail-body">
-          <div className="expense-detail-summary">
-            <div className="overview-stat">
-              <span className="overview-stat-label">Amount</span>
-              <span className="overview-stat-value">{formatCurrency(expense.amountPaise)}</span>
+        <div className="trip-form">
+          {deleteError && (
+            <div className="form-alert" role="alert">
+              {deleteError}
             </div>
-            <div className="overview-stat">
-              <span className="overview-stat-label">Paid by</span>
-              <span className="overview-stat-value">{payerName}</span>
-            </div>
-            <div className="overview-stat">
-              <span className="overview-stat-label">Sharing</span>
-              <span className="overview-stat-value">
-                {getSplitSummary(expense, participantCount)}
-              </span>
-            </div>
-          </div>
+          )}
 
-          <div className="split-breakdown">
-            <div className="split-breakdown-header">
-              <h3 className="split-breakdown-title">Individual Shares</h3>
-              <span className="split-breakdown-badge">
-                {splits.length} {splits.length === 1 ? 'friend' : 'friends'}
-              </span>
+          {repaymentWarning ? (
+            <div className="form-warning-box">
+              <p className="form-warning-title">Recorded repayments exist for this trip</p>
+              <p className="form-warning-text">
+                Deleting this expense will clear existing recorded repayments on this trip so participant balances stay accurate.
+              </p>
             </div>
-
-            <ul className="split-breakdown-list">
-              {splits.map((split) => {
-                const memberName =
-                  participantNameById.get(split.participantId) || 'Unknown friend';
-
-                return (
-                  <li key={split.participantId} className="split-breakdown-row">
-                    <span className="expense-detail-member">
-                      <span className="participant-avatar participant-avatar--sm" aria-hidden="true">
-                        {getParticipantInitials(memberName)}
-                      </span>
-                      <span className="split-breakdown-name">{memberName}</span>
-                    </span>
-                    <span className="split-breakdown-amount">
-                      {formatCurrency(split.amountPaise)}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-
-            <div className="split-breakdown-total">
-              <span>Total</span>
-              <span>{formatCurrency(totalAllocatedPaise)}</span>
-            </div>
-          </div>
+          ) : (
+            <p className="state-description" style={{ textAlign: 'left', maxWidth: 'none' }}>
+              Are you sure you want to delete <strong>{expense.title}</strong> ({formatCurrency(expense.amountPaise)})? This action will update all participant balances and settlements.
+            </p>
+          )}
 
           <div className="form-actions">
-            <button type="button" className="btn-secondary" onClick={onClose}>
-              Close
+            <button
+              type="button"
+              className="btn-secondary"
+              disabled={isDeleting}
+              onClick={onCancel}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="btn-danger-solid"
+              disabled={isDeleting}
+              onClick={() => onConfirm(Boolean(repaymentWarning))}
+            >
+              {isDeleting
+                ? 'Deleting...'
+                : repaymentWarning
+                  ? 'Clear Repayments & Delete'
+                  : 'Delete Expense'}
             </button>
           </div>
         </div>
@@ -128,12 +135,19 @@ function ExpenseHistory({
   error = '',
   onRetry,
   onAddExpense,
+  onEditExpense,
+  onDeleteExpense,
 }) {
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedExpense, setSelectedExpense] = useState(null);
+  const [categoryFilter, setCategoryFilter] = useState('All Categories');
+  const [expandedExpenseId, setExpandedExpenseId] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [repaymentWarning, setRepaymentWarning] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const participantNameById = useMemo(
-    () => new Map(participants.map((p) => [p._id, p.name])),
+    () => new Map(participants.map((p) => [String(p._id), p.name])),
     [participants]
   );
 
@@ -141,12 +155,55 @@ function ExpenseHistory({
     () =>
       filterAndSortExpenses(expenses, {
         searchQuery,
-        categoryFilter: 'All Categories',
+        categoryFilter,
         sortOrder: 'newest',
         participantNameById,
       }),
-    [expenses, searchQuery, participantNameById]
+    [expenses, searchQuery, categoryFilter, participantNameById]
   );
+
+  const toggleExpand = (expenseId) => {
+    setExpandedExpenseId((prev) => (prev === expenseId ? null : expenseId));
+  };
+
+  const openDeleteModal = (expense) => {
+    setDeleteTarget(expense);
+    setRepaymentWarning(false);
+    setDeleteError('');
+  };
+
+  const closeDeleteModal = () => {
+    if (isDeleting) return;
+    setDeleteTarget(null);
+    setRepaymentWarning(false);
+    setDeleteError('');
+  };
+
+  const handleConfirmDelete = async (resetRepayments) => {
+    if (!deleteTarget || isDeleting || !onDeleteExpense) {
+      return;
+    }
+
+    setDeleteError('');
+    setIsDeleting(true);
+
+    try {
+      await onDeleteExpense(deleteTarget, { resetRepayments });
+      if (expandedExpenseId === deleteTarget._id) {
+        setExpandedExpenseId(null);
+      }
+      setDeleteTarget(null);
+      setRepaymentWarning(false);
+    } catch (err) {
+      if (err.requiresRepaymentReset && !resetRepayments) {
+        setRepaymentWarning(true);
+      } else {
+        setDeleteError(err.message || 'Unable to delete expense. Please try again.');
+      }
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -184,8 +241,8 @@ function ExpenseHistory({
 
   return (
     <div className="expense-history">
-      {expenses.length > 2 && (
-        <div className="history-search-row">
+      {expenses.length > 1 && (
+        <div className="history-controls-row">
           <input
             type="search"
             className="form-input history-search-input"
@@ -194,6 +251,19 @@ function ExpenseHistory({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
+          <select
+            className="form-input history-category-select"
+            aria-label="Filter by category"
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+          >
+            <option value="All Categories">All Categories</option>
+            {EXPENSE_CATEGORIES.map((category) => (
+              <option key={category} value={category}>
+                {category}
+              </option>
+            ))}
+          </select>
         </div>
       )}
 
@@ -203,54 +273,160 @@ function ExpenseHistory({
           <button
             type="button"
             className="btn-secondary"
-            onClick={() => setSearchQuery('')}
+            onClick={() => {
+              setSearchQuery('');
+              setCategoryFilter('All Categories');
+            }}
           >
-            Clear Search
+            Clear Filters
           </button>
         </div>
       ) : (
         <div className="simple-expense-list">
           {sortedExpenses.map((expense) => {
             const payerName =
-              participantNameById.get(expense.paidBy) || 'Unknown friend';
+              participantNameById.get(String(expense.paidBy)) || 'Unknown friend';
             const splitInfo = getSplitSummary(expense, participants.length);
+            const splitMethodLabel = getSplitMethodLabel(expense);
+            const isExpanded = expandedExpenseId === expense._id;
+            const splits = Array.isArray(expense.splits) ? expense.splits : [];
+            const items = Array.isArray(expense.items) ? expense.items : [];
 
             return (
-              <button
-                key={expense._id}
-                type="button"
-                className="simple-expense-card"
-                onClick={() => setSelectedExpense(expense)}
-              >
-                <div className="simple-expense-main">
-                  <div className="simple-expense-top">
-                    <span className="simple-expense-title">{expense.title}</span>
-                    <span className="simple-expense-amount">
-                      {formatCurrency(expense.amountPaise)}
-                    </span>
+              <article key={expense._id} className="simple-expense-card-wrap">
+                <div className="simple-expense-card">
+                  <div className="simple-expense-main">
+                    <div className="simple-expense-top">
+                      <span className="simple-expense-title">{expense.title}</span>
+                      <span className="simple-expense-amount">
+                        {formatCurrency(expense.amountPaise)}
+                      </span>
+                    </div>
+
+                    <div className="simple-expense-meta">
+                      <span>Paid by <strong>{payerName}</strong></span>
+                      <span aria-hidden="true">·</span>
+                      <span>{formatLongIndianDate(expense.expenseDate)}</span>
+                      {expense.category && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="expense-category-pill">{expense.category}</span>
+                        </>
+                      )}
+                    </div>
+
+                    <div className="simple-expense-footer-row">
+                      <span className="simple-expense-split">{splitInfo}</span>
+
+                      <div className="expense-card-actions">
+                        <button
+                          type="button"
+                          className="btn-secondary-sm"
+                          aria-expanded={isExpanded}
+                          onClick={() => toggleExpand(expense._id)}
+                        >
+                          {isExpanded ? 'Hide Details' : 'View Details'}
+                        </button>
+                        {onEditExpense && (
+                          <button
+                            type="button"
+                            className="btn-secondary-sm"
+                            onClick={() => onEditExpense(expense)}
+                          >
+                            Edit
+                          </button>
+                        )}
+                        {onDeleteExpense && (
+                          <button
+                            type="button"
+                            className="btn-remove-sm"
+                            onClick={() => openDeleteModal(expense)}
+                          >
+                            Delete
+                          </button>
+                        )}
+                      </div>
+                    </div>
                   </div>
 
-                  <div className="simple-expense-meta">
-                    <span>Paid by <strong>{payerName}</strong></span>
-                    <span aria-hidden="true">·</span>
-                    <span>{formatLongIndianDate(expense.expenseDate)}</span>
-                  </div>
+                  {isExpanded && (
+                    <div className="expense-expanded-panel">
+                      <div className="expense-expanded-meta-grid">
+                        <div className="expense-expanded-stat">
+                          <span className="expense-expanded-label">Paid by</span>
+                          <span className="expense-expanded-value">{payerName}</span>
+                        </div>
+                        <div className="expense-expanded-stat">
+                          <span className="expense-expanded-label">Date</span>
+                          <span className="expense-expanded-value">
+                            {formatLongIndianDate(expense.expenseDate)}
+                          </span>
+                        </div>
+                        <div className="expense-expanded-stat">
+                          <span className="expense-expanded-label">Split method</span>
+                          <span className="expense-expanded-value">{splitMethodLabel}</span>
+                        </div>
+                      </div>
 
-                  <div className="simple-expense-split">
-                    <span>{splitInfo}</span>
-                  </div>
+                      {items.length > 0 && (
+                        <div className="expense-expanded-items">
+                          <h4 className="expense-expanded-subheading">Bill items (GST included)</h4>
+                          <ul className="split-breakdown-list">
+                            {items.map((item, idx) => (
+                              <li key={`${expense._id}-item-${idx}`} className="split-breakdown-row">
+                                <span className="split-breakdown-name">
+                                  {item.itemName} ({item.gstPercentage}% GST)
+                                </span>
+                                <span className="split-breakdown-amount">
+                                  {formatCurrency(item.totalAmountPaise)}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+
+                      <div className="expense-expanded-shares">
+                        <h4 className="expense-expanded-subheading">Individual shares</h4>
+                        <ul className="split-breakdown-list">
+                          {splits.map((split) => {
+                            const memberName =
+                              participantNameById.get(String(split.participantId)) || 'Unknown friend';
+                            return (
+                              <li key={split.participantId} className="split-breakdown-row">
+                                <span className="expense-detail-member">
+                                  <span
+                                    className="participant-avatar participant-avatar--sm"
+                                    aria-hidden="true"
+                                  >
+                                    {getParticipantInitials(memberName)}
+                                  </span>
+                                  <span className="split-breakdown-name">{memberName}</span>
+                                </span>
+                                <span className="split-breakdown-amount">
+                                  {formatCurrency(split.amountPaise)}
+                                </span>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </div>
+                    </div>
+                  )}
                 </div>
-              </button>
+              </article>
             );
           })}
         </div>
       )}
 
-      <ExpenseDetailModal
-        expense={selectedExpense}
-        participantNameById={participantNameById}
-        participantCount={participants.length}
-        onClose={() => setSelectedExpense(null)}
+      <DeleteExpenseConfirmModal
+        expense={deleteTarget}
+        repaymentWarning={repaymentWarning}
+        isDeleting={isDeleting}
+        deleteError={deleteError}
+        onCancel={closeDeleteModal}
+        onConfirm={handleConfirmDelete}
       />
     </div>
   );

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { formatCurrency } from '../utils/currencyUtils';
-import { formatLongIndianDate } from '../utils/tripHelpers';
+import { formatIndianDateTime } from '../utils/tripHelpers';
 import '../styles/repayment.css';
 
 function RepaymentHistory({
@@ -70,13 +70,13 @@ function RepaymentHistory({
           participantNameById.get(String(repayment.fromParticipantId)) || 'Unknown friend';
         const toName =
           participantNameById.get(String(repayment.toParticipantId)) || 'Unknown friend';
-        const dateLabel = formatLongIndianDate(repayment.paidAt || repayment.createdAt);
+        const dateTimeLabel = formatIndianDateTime(repayment.paidAt || repayment.createdAt);
 
         return (
           <li key={repayment._id} className="repayment-history-row">
             <div className="repayment-history-top">
               <span className="repayment-history-pair">
-                {fromName} → {toName}
+                <strong>{fromName}</strong> paid <strong>{toName}</strong>
               </span>
               <span className="repayment-history-amount">
                 {formatCurrency(repayment.amountPaise)}
@@ -84,8 +84,9 @@ function RepaymentHistory({
             </div>
 
             <div className="repayment-history-meta">
+              <span className="repayment-status-badge repayment-status--paid">Recorded</span>
               <span className="repayment-method-pill">{repayment.paymentMethod}</span>
-              <span>{dateLabel}</span>
+              <span>{dateTimeLabel}</span>
             </div>
 
             {repayment.note && (

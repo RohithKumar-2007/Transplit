@@ -87,6 +87,72 @@ export function calculateSubsetSplit(amountPaise, selectedParticipantIds, tripPa
 }
 
 /**
+ * Validate and build custom participant share allocations in integer paise.
+ * Ensures every share is a non-negative integer and the combined sum matches amountPaise.
+ */
+export function calculateCustomSplit(amountPaise, shareEntries, tripParticipantIds) {
+  validatePaise(amountPaise, { allowZero: false, label: 'Amount' });
+
+  if (!Array.isArray(tripParticipantIds) || tripParticipantIds.length === 0) {
+    throw new Error('Trip must have at least one participant.');
+  }
+
+  const validTripParticipantSet = new Set();
+  for (const id of tripParticipantIds) {
+    if (typeof id !== 'string' || id.trim().length === 0) {
+      throw new Error('Every trip participant ID must be a non-empty string.');
+    }
+    validTripParticipantSet.add(id.trim());
+  }
+
+  if (!Array.isArray(shareEntries) || shareEntries.length === 0) {
+    throw new Error('Enter custom share amounts for participants.');
+  }
+
+  const seen = new Set();
+  const normalizedSplits = [];
+  let sumOfShares = 0;
+
+  for (const entry of shareEntries) {
+    if (!entry || typeof entry !== 'object') {
+      throw new Error('Every custom share entry must be an object.');
+    }
+
+    const participantId =
+      typeof entry.participantId === 'string' ? entry.participantId.trim() : '';
+    if (!participantId || !validTripParticipantSet.has(participantId)) {
+      throw new Error('Every custom share participant must belong to the current trip.');
+    }
+    if (seen.has(participantId)) {
+      throw new Error('Duplicate participant IDs are not allowed in custom split.');
+    }
+    seen.add(participantId);
+
+    validatePaise(entry.amountPaise, {
+      allowZero: true,
+      label: 'Custom participant share',
+    });
+
+    const nextSum = sumOfShares + entry.amountPaise;
+    if (!Number.isSafeInteger(nextSum)) {
+      throw new Error('Custom split total exceeds safe integer limits.');
+    }
+    sumOfShares = nextSum;
+
+    normalizedSplits.push({
+      participantId,
+      amountPaise: entry.amountPaise,
+    });
+  }
+
+  if (sumOfShares !== amountPaise) {
+    throw new Error('Sum of custom shares must equal the total expense amount.');
+  }
+
+  return normalizedSplits;
+}
+
+/**
  * Format an integer paise amount as a plain 2-decimal rupee string (kept for compatibility).
  */
 export function formatPaiseToRupees(paise) {

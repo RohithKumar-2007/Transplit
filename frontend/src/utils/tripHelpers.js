@@ -98,6 +98,29 @@ export function formatLongIndianDate(dateValue) {
 }
 
 /**
+ * Format an ISO timestamp with date and time for activity/repayment logs.
+ */
+export function formatIndianDateTime(dateValue) {
+  if (!dateValue) {
+    return 'Date & time unavailable';
+  }
+
+  const date = new Date(dateValue);
+  if (Number.isNaN(date.getTime())) {
+    return 'Date & time unavailable';
+  }
+
+  return new Intl.DateTimeFormat('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  }).format(date);
+}
+
+/**
  * Validate a strict YYYY-MM-DD calendar date string without timezone or month rollover bugs.
  */
 export function isValidDateInput(dateString) {

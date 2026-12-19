@@ -96,6 +96,8 @@ function Login() {
               id="login-email"
               type="email"
               autoComplete="email"
+              aria-invalid={Boolean(fieldErrors.email)}
+              aria-describedby={fieldErrors.email ? 'login-email-error' : undefined}
               className={`form-input ${fieldErrors.email ? 'form-input--error' : ''}`}
               placeholder="you@example.com"
               value={email}
@@ -104,7 +106,7 @@ function Login() {
                 clearError('email');
               }}
             />
-            {fieldErrors.email && <p className="form-error">{fieldErrors.email}</p>}
+            {fieldErrors.email && <p id="login-email-error" className="form-error">{fieldErrors.email}</p>}
           </div>
 
           <div className="form-field">
@@ -115,6 +117,8 @@ function Login() {
               id="login-password"
               type="password"
               autoComplete="current-password"
+              aria-invalid={Boolean(fieldErrors.password)}
+              aria-describedby={fieldErrors.password ? 'login-password-error' : undefined}
               className={`form-input ${fieldErrors.password ? 'form-input--error' : ''}`}
               placeholder="Enter your password"
               value={password}
@@ -123,7 +127,7 @@ function Login() {
                 clearError('password');
               }}
             />
-            {fieldErrors.password && <p className="form-error">{fieldErrors.password}</p>}
+            {fieldErrors.password && <p id="login-password-error" className="form-error">{fieldErrors.password}</p>}
           </div>
 
           <button

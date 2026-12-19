@@ -1,15 +1,22 @@
-import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import AddExpenseForm from '../components/AddExpenseForm';
 import BalanceDashboard from '../components/BalanceDashboard';
 import ExpenseHistory from '../components/ExpenseHistory';
 import ParticipantsManager from '../components/ParticipantsManager';
-import { fetchTripById, getTripExpenses, getTripRepayments } from '../utils/api';
+import {
+  deleteExpense,
+  fetchTripById,
+  getTripExpenses,
+  getTripRepayments,
+} from '../utils/api';
+import { calculateNetBalances } from '../utils/balanceCalculations';
 import { formatCurrency } from '../utils/currencyUtils';
 import { getParticipantInitials } from '../utils/tripHelpers';
 import '../styles/tripDetails.css';
 
 function TripDetailsContent({ tripId }) {
+  const location = useLocation();
   const [trip, setTrip] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -24,7 +31,10 @@ function TripDetailsContent({ tripId }) {
 
   const [activeTab, setActiveTab] = useState('expenses');
   const [isManagingFriends, setIsManagingFriends] = useState(false);
-  const [isAddingExpense, setIsAddingExpense] = useState(false);
+  const [isAddingExpense, setIsAddingExpense] = useState(
+    Boolean(location.state?.openAddExpense)
+  );
+  const [editingExpense, setEditingExpense] = useState(null);
   const [expenseConfirmation, setExpenseConfirmation] = useState('');
 
   useEffect(() => {
@@ -155,6 +165,7 @@ function TripDetailsContent({ tripId }) {
 
   const handleExpenseCreated = (savedExpense) => {
     setIsAddingExpense(false);
+    setEditingExpense(null);
     setExpenses((prev) =>
       [savedExpense, ...prev].sort((a, b) => {
         const dateDiff = new Date(b.expenseDate) - new Date(a.expenseDate);
@@ -165,6 +176,64 @@ function TripDetailsContent({ tripId }) {
     setExpensesError('');
     setExpenseConfirmation('Expense added successfully!');
   };
+
+  const handleExpenseUpdated = async (savedExpense, { repaymentsReset = false } = {}) => {
+    setIsAddingExpense(false);
+    setEditingExpense(null);
+    setExpenses((prev) =>
+      prev
+        .map((item) => (item._id === savedExpense._id ? savedExpense : item))
+        .sort((a, b) => {
+          const dateDiff = new Date(b.expenseDate) - new Date(a.expenseDate);
+          if (dateDiff !== 0) return dateDiff;
+          return new Date(b.createdAt) - new Date(a.createdAt);
+        })
+    );
+    setExpensesError('');
+    if (repaymentsReset) {
+      await handleRetryRepayments();
+    }
+    setExpenseConfirmation(
+      repaymentsReset
+        ? 'Expense updated and previous trip repayments cleared to keep balances accurate.'
+        : 'Expense updated successfully!'
+    );
+  };
+
+  const handleDeleteExpense = async (expense, { resetRepayments = false } = {}) => {
+    const result = await deleteExpense(tripId, expense._id, { resetRepayments });
+    setExpenses((prev) => prev.filter((item) => item._id !== expense._id));
+    setExpensesError('');
+    if (resetRepayments || (result?.clearedRepaymentsCount || 0) > 0) {
+      setRepayments([]);
+    }
+    setExpenseConfirmation(
+      resetRepayments
+        ? 'Expense deleted and previous trip repayments cleared.'
+        : 'Expense deleted successfully!'
+    );
+  };
+
+  const participantNetBalanceById = useMemo(() => {
+    const list = Array.isArray(trip?.participants) ? trip.participants : [];
+    if (list.length === 0 || expensesLoading || expensesError) {
+      return new Map();
+    }
+    if (expenses.length === 0) {
+      return new Map(
+        list.map((p) => [
+          String(p._id),
+          { netBalancePaise: 0, status: 'settled' },
+        ])
+      );
+    }
+    try {
+      const balances = calculateNetBalances(list, expenses, tripId);
+      return new Map(balances.map((b) => [b.participantId, b]));
+    } catch {
+      return new Map();
+    }
+  }, [trip, expenses, expensesLoading, expensesError, tripId]);
 
   if (loading) {
     return (
@@ -270,6 +339,7 @@ function TripDetailsContent({ tripId }) {
               className="btn-primary"
               onClick={() => {
                 setExpenseConfirmation('');
+                setEditingExpense(null);
                 setIsAddingExpense(true);
               }}
             >
@@ -285,21 +355,65 @@ function TripDetailsContent({ tripId }) {
           </div>
         </div>
 
-        {/* Compact Participants Row */}
+        {/* Compact Trip Summary Strip */}
+        <div className="trip-summary-strip" aria-label="Trip summary">
+          <div className="trip-summary-stat">
+            <span className="trip-summary-label">Total trip spending</span>
+            <strong className="trip-summary-value">
+              {expensesLoading || expensesError ? '—' : formatCurrency(totalSpentPaise)}
+            </strong>
+          </div>
+          <div className="trip-summary-stat">
+            <span className="trip-summary-label">Expenses</span>
+            <strong className="trip-summary-value">{expenses.length}</strong>
+          </div>
+          <div className="trip-summary-stat">
+            <span className="trip-summary-label">Friends</span>
+            <strong className="trip-summary-value">{participants.length}</strong>
+          </div>
+        </div>
+
+        {/* Compact Participants Row with Current Balances */}
         <div className="trip-friends-bar" aria-label="Trip participants">
           <div className="trip-friends-list">
             <span className="trip-friends-label">Friends:</span>
             {participants.length === 0 ? (
               <span className="trip-friends-empty">No friends added yet</span>
             ) : (
-              participants.map((participant) => (
-                <span key={participant._id} className="friend-pill">
-                  <span className="participant-avatar participant-avatar--sm" aria-hidden="true">
-                    {getParticipantInitials(participant.name)}
+              participants.map((participant) => {
+                const bal = participantNetBalanceById.get(String(participant._id));
+                const balanceLabel = !bal
+                  ? ''
+                  : bal.status === 'gets_back'
+                    ? `Gets back ${formatCurrency(bal.netBalancePaise)}`
+                    : bal.status === 'owes'
+                      ? `Owes ${formatCurrency(Math.abs(bal.netBalancePaise))}`
+                      : 'Settled';
+                const balanceClass = !bal
+                  ? ''
+                  : bal.status === 'gets_back'
+                    ? 'friend-balance--positive'
+                    : bal.status === 'owes'
+                      ? 'friend-balance--negative'
+                      : 'friend-balance--settled';
+
+                return (
+                  <span key={participant._id} className="friend-pill">
+                    <span className="participant-avatar participant-avatar--sm" aria-hidden="true">
+                      {getParticipantInitials(participant.name)}
+                    </span>
+                    <span>
+                      {participant.name}
+                      {participant.isCreator ? ' (You)' : ''}
+                    </span>
+                    {balanceLabel && (
+                      <span className={`friend-balance-tag ${balanceClass}`}>
+                        {balanceLabel}
+                      </span>
+                    )}
                   </span>
-                  <span>{participant.name}</span>
-                </span>
-              ))
+                );
+              })
             )}
           </div>
 
@@ -389,8 +503,15 @@ function TripDetailsContent({ tripId }) {
             onRetry={handleRetryExpenses}
             onAddExpense={() => {
               setExpenseConfirmation('');
+              setEditingExpense(null);
               setIsAddingExpense(true);
             }}
+            onEditExpense={(expense) => {
+              setExpenseConfirmation('');
+              setEditingExpense(expense);
+              setIsAddingExpense(true);
+            }}
+            onDeleteExpense={handleDeleteExpense}
           />
         </section>
       )}
@@ -433,10 +554,15 @@ function TripDetailsContent({ tripId }) {
 
       {isAddingExpense && (
         <AddExpenseForm
-          key={trip._id}
+          key={`${trip._id}-${editingExpense?._id || 'new'}`}
           trip={trip}
-          onClose={() => setIsAddingExpense(false)}
+          editingExpense={editingExpense}
+          onClose={() => {
+            setIsAddingExpense(false);
+            setEditingExpense(null);
+          }}
           onExpenseCreated={handleExpenseCreated}
+          onExpenseUpdated={handleExpenseUpdated}
         />
       )}
     </div>

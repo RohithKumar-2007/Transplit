@@ -52,7 +52,15 @@ const isValidDateInput = (value) => {
 // POST /api/trips
 const createTrip = async (req, res) => {
   try {
-    const { name, destination, startDate, endDate, description, participants } = req.body || {};
+    const {
+      name,
+      destination,
+      startDate,
+      endDate,
+      description,
+      participants,
+      includeCreator,
+    } = req.body || {};
 
     if (
       typeof name !== 'string' ||
@@ -82,6 +90,9 @@ const createTrip = async (req, res) => {
       });
     }
 
+    const normalizedParticipants = [];
+    const seenNames = new Set();
+
     if (participants !== undefined) {
       if (!Array.isArray(participants)) {
         return res.status(400).json({
@@ -90,7 +101,6 @@ const createTrip = async (req, res) => {
         });
       }
 
-      const seenNames = new Set();
       for (const participant of participants) {
         if (
           !participant ||
@@ -105,7 +115,8 @@ const createTrip = async (req, res) => {
           });
         }
 
-        const normalizedName = participant.name.trim().toLowerCase();
+        const trimmedName = participant.name.trim();
+        const normalizedName = trimmedName.toLowerCase();
         if (seenNames.has(normalizedName)) {
           return res.status(409).json({
             success: false,
@@ -113,6 +124,34 @@ const createTrip = async (req, res) => {
           });
         }
         seenNames.add(normalizedName);
+        normalizedParticipants.push({
+          name: trimmedName,
+          isCreator: Boolean(participant.isCreator),
+          userId: participant.isCreator ? req.user._id : null,
+        });
+      }
+    }
+
+    if (includeCreator === true && typeof req.user?.name === 'string' && req.user.name.trim()) {
+      const creatorName = req.user.name.trim();
+      const creatorKey = creatorName.toLowerCase();
+      const existingCreatorIndex = normalizedParticipants.findIndex(
+        (participant) =>
+          participant.isCreator || participant.name.trim().toLowerCase() === creatorKey
+      );
+
+      if (existingCreatorIndex >= 0) {
+        normalizedParticipants[existingCreatorIndex] = {
+          ...normalizedParticipants[existingCreatorIndex],
+          isCreator: true,
+          userId: req.user._id,
+        };
+      } else {
+        normalizedParticipants.unshift({
+          name: creatorName,
+          isCreator: true,
+          userId: req.user._id,
+        });
       }
     }
 
@@ -123,7 +162,7 @@ const createTrip = async (req, res) => {
       startDate,
       endDate,
       description,
-      participants,
+      participants: participants === undefined && includeCreator !== true ? undefined : normalizedParticipants,
     });
 
     const savedTrip = await trip.save();
@@ -231,7 +270,7 @@ const getTripById = async (req, res) => {
 const addParticipant = async (req, res) => {
   try {
     const { id } = req.params;
-    const { name } = req.body || {};
+    const { name, isCreator } = req.body || {};
 
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(400).json({
@@ -276,7 +315,18 @@ const addParticipant = async (req, res) => {
       });
     }
 
-    trip.participants.push({ name: trimmedName });
+    if (isCreator === true && trip.participants.some((participant) => participant.isCreator)) {
+      return res.status(409).json({
+        success: false,
+        message: 'You are already included as a participant in this trip',
+      });
+    }
+
+    trip.participants.push({
+      name: trimmedName,
+      isCreator: Boolean(isCreator),
+      userId: isCreator === true ? req.user._id : null,
+    });
     const updatedTrip = await trip.save();
     const newParticipant = updatedTrip.participants[updatedTrip.participants.length - 1];
 

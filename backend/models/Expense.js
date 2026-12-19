@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 
-const ALLOWED_SPLIT_TYPES = ['equal', 'subset', 'itemized'];
+const ALLOWED_SPLIT_TYPES = ['equal', 'subset', 'custom', 'itemized'];
 const ALLOWED_EXPENSE_TYPES = ['standard', 'itemized'];
 const ALLOWED_CATEGORIES = ['Food', 'Travel', 'Stay', 'Shopping', 'Activities', 'Other'];
 const ALLOWED_GST_RATES = [0, 5, 12, 18, 28];
@@ -135,7 +135,7 @@ const expenseSchema = new mongoose.Schema(
       required: [true, 'Split type is required'],
       enum: {
         values: ALLOWED_SPLIT_TYPES,
-        message: 'Split type must be equal, subset, or itemized',
+        message: 'Split type must be equal, subset, custom, or itemized',
       },
     },
     expenseType: {

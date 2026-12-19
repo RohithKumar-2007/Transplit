@@ -28,7 +28,6 @@
   border-radius: var(--radius-md);
   border: 1px solid var(--color-border);
   background-color: var(--color-cream-50);
-  cursor: pointer;
   transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
 }
 
@@ -107,8 +106,128 @@
   color: var(--color-danger-text);
 }
 
+@media (max-width: 639px) {
+  .history-controls-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .history-category-select {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .expense-expanded-meta-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 479px) {
   .simple-expense-card {
     padding: 14px;
   }
+
+  .simple-expense-footer-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .expense-card-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+
+.history-controls-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.history-search-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.history-category-select {
+  width: auto;
+  min-width: 160px;
+  flex-shrink: 0;
+}
+
+.expense-category-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-forest-50);
+  border: 1px solid var(--color-border-soft);
+  color: var(--color-forest-900);
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.simple-expense-card-wrap {
+  width: 100%;
+}
+
+.simple-expense-footer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  margin-top: 4px;
+}
+
+.expense-card-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.expense-expanded-panel {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-border-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.expense-expanded-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.expense-expanded-stat {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-soft);
+  background-color: var(--color-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.expense-expanded-label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.expense-expanded-value {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--color-forest-900);
+}
+
+.expense-expanded-subheading {
+  margin: 0 0 8px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--color-forest-900);
 }

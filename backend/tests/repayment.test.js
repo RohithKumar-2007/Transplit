@@ -182,5 +182,67 @@ describe('Repayment Tracking & Concurrency APIs', () => {
     const expAfter = await requestJson(baseUrl, 'GET', `/api/trips/${tripId}/expenses/${expenseId}`, undefined, { cookie });
     assert.strictEqual(expAfter.status, 200);
     assert.strictEqual(expAfter.body.data.amountPaise, 100000);
+
+    // 6. Non-financial edit preserves repayments, while financial edit requires reset confirmation
+    const metaEditRes = await requestJson(
+      baseUrl,
+      'PUT',
+      `/api/trips/${tripId}/expenses/${expenseId}`,
+      {
+        title: 'Hotel Room Stay',
+        amountPaise: 100000,
+        paidBy: aaravId,
+        splitType: 'equal',
+        category: 'Stay',
+        expenseDate: '2026-12-20',
+        splits: [
+          { participantId: aaravId, amountPaise: 50000 },
+          { participantId: bhavyaId, amountPaise: 50000 },
+        ],
+      },
+      { cookie }
+    );
+    assert.strictEqual(metaEditRes.status, 200);
+
+    const blockedAmountEdit = await requestJson(
+      baseUrl,
+      'PUT',
+      `/api/trips/${tripId}/expenses/${expenseId}`,
+      {
+        title: 'Hotel Room Stay',
+        amountPaise: 80000,
+        paidBy: aaravId,
+        splitType: 'equal',
+        category: 'Stay',
+        expenseDate: '2026-12-20',
+        splits: [
+          { participantId: aaravId, amountPaise: 40000 },
+          { participantId: bhavyaId, amountPaise: 40000 },
+        ],
+      },
+      { cookie }
+    );
+    assert.strictEqual(blockedAmountEdit.status, 409);
+    assert.strictEqual(blockedAmountEdit.body.requiresRepaymentReset, true);
+
+    const confirmedResetDelete = await requestJson(
+      baseUrl,
+      'DELETE',
+      `/api/trips/${tripId}/expenses/${expenseId}?resetRepayments=true`,
+      undefined,
+      { cookie }
+    );
+    assert.strictEqual(confirmedResetDelete.status, 200);
+    assert.strictEqual(confirmedResetDelete.body.data.clearedRepaymentsCount, 3);
+
+    const remainingRepayments = await requestJson(
+      baseUrl,
+      'GET',
+      `/api/repayments/trip/${tripId}`,
+      undefined,
+      { cookie }
+    );
+    assert.strictEqual(remainingRepayments.status, 200);
+    assert.strictEqual(remainingRepayments.body.count, 0);
   });
 });

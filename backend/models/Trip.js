@@ -7,6 +7,15 @@ const participantSchema = new mongoose.Schema({
     required: [true, 'Participant name is required'],
     trim: true,
   },
+  isCreator: {
+    type: Boolean,
+    default: false,
+  },
+  userId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    default: null,
+  },
 });
 
 const tripSchema = new mongoose.Schema(

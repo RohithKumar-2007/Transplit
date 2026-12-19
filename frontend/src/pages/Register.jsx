@@ -124,6 +124,8 @@ function Register() {
               type="text"
               autoComplete="name"
               maxLength={80}
+              aria-invalid={Boolean(fieldErrors.name)}
+              aria-describedby={fieldErrors.name ? 'register-name-error' : undefined}
               className={`form-input ${fieldErrors.name ? 'form-input--error' : ''}`}
               placeholder="e.g., Aarav Sharma"
               value={name}
@@ -132,7 +134,7 @@ function Register() {
                 clearError('name');
               }}
             />
-            {fieldErrors.name && <p className="form-error">{fieldErrors.name}</p>}
+            {fieldErrors.name && <p id="register-name-error" className="form-error">{fieldErrors.name}</p>}
           </div>
 
           <div className="form-field">
@@ -143,6 +145,8 @@ function Register() {
               id="register-email"
               type="email"
               autoComplete="email"
+              aria-invalid={Boolean(fieldErrors.email)}
+              aria-describedby={fieldErrors.email ? 'register-email-error' : undefined}
               className={`form-input ${fieldErrors.email ? 'form-input--error' : ''}`}
               placeholder="you@example.com"
               value={email}
@@ -151,7 +155,7 @@ function Register() {
                 clearError('email');
               }}
             />
-            {fieldErrors.email && <p className="form-error">{fieldErrors.email}</p>}
+            {fieldErrors.email && <p id="register-email-error" className="form-error">{fieldErrors.email}</p>}
           </div>
 
           <div className="form-field">
@@ -162,6 +166,8 @@ function Register() {
               id="register-password"
               type="password"
               autoComplete="new-password"
+              aria-invalid={Boolean(fieldErrors.password)}
+              aria-describedby={fieldErrors.password ? 'register-password-error' : undefined}
               className={`form-input ${fieldErrors.password ? 'form-input--error' : ''}`}
               placeholder="At least 8 chars with letters & numbers"
               value={password}
@@ -170,7 +176,7 @@ function Register() {
                 clearError('password');
               }}
             />
-            {fieldErrors.password && <p className="form-error">{fieldErrors.password}</p>}
+            {fieldErrors.password && <p id="register-password-error" className="form-error">{fieldErrors.password}</p>}
           </div>
 
           <div className="form-field">
@@ -181,6 +187,8 @@ function Register() {
               id="register-confirm-password"
               type="password"
               autoComplete="new-password"
+              aria-invalid={Boolean(fieldErrors.confirmPassword)}
+              aria-describedby={fieldErrors.confirmPassword ? 'register-confirm-error' : undefined}
               className={`form-input ${fieldErrors.confirmPassword ? 'form-input--error' : ''}`}
               placeholder="Re-enter your password"
               value={confirmPassword}
@@ -190,7 +198,7 @@ function Register() {
               }}
             />
             {fieldErrors.confirmPassword && (
-              <p className="form-error">{fieldErrors.confirmPassword}</p>
+              <p id="register-confirm-error" className="form-error">{fieldErrors.confirmPassword}</p>
             )}
           </div>
 

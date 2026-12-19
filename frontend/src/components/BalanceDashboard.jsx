@@ -282,7 +282,7 @@ function BalanceDashboard({
         </div>
 
         <p className="repayment-record-disclaimer" role="note">
-          Recording a repayment only updates Transplit&apos;s records — it does not transfer actual money.
+          Transplit records repayments but does not transfer money. Complete the payment separately and then record it here.
         </p>
 
         {repaymentConfirmation && (
@@ -301,7 +301,7 @@ function BalanceDashboard({
 
         {settlements.length > 0 && settlementStrategy === 'greedy_fallback' && (
           <p className="state-description" role="note">
-            Using greedy matching because more than {exactParticipantLimit} unmatched balances are active; all balances still settle to ₹0.00.
+            Using greedy matching because more than {exactParticipantLimit} unmatched balances are active; transfers settle all balances to ₹0.00 cleanly, though the transfer count is not guaranteed to be the global minimum.
           </p>
         )}
 

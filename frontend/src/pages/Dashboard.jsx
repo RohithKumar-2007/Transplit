@@ -54,9 +54,12 @@ function Dashboard() {
     setIsCreateModalOpen(true);
   };
 
-  const handleTripCreated = async () => {
-    setIsCreateModalOpen(false);
-    setSuccessMessage('Trip created successfully!');
+  const handleTripCreated = async (options = {}) => {
+    const { keepModalOpen = false, message = 'Trip created successfully!' } = options;
+    if (!keepModalOpen) {
+      setIsCreateModalOpen(false);
+      setSuccessMessage(message);
+    }
     await reloadTrips();
   };
 
@@ -81,7 +84,7 @@ function Dashboard() {
       <section className="trips-section" aria-labelledby="your-trips-heading">
         <div className="section-header">
           <div className="section-header-text">
-            <h1 id="your-trips-heading" className="dashboard-title">Your Trips</h1>
+            <h1 id="your-trips-heading" className="dashboard-title">My Trips</h1>
             <p className="dashboard-subtitle">
               Manage your trips and split expenses with friends.
             </p>
@@ -124,14 +127,14 @@ function Dashboard() {
           <div className="state-card">
             <p className="state-title">No trips yet</p>
             <p className="state-description">
-              Create your first group trip to add friends and start splitting expenses.
+              Create your first trip to add friends, record shared expenses, and see who owes whom.
             </p>
             <button
               type="button"
               className="btn-primary"
               onClick={openCreateModal}
             >
-              Create Your First Trip
+              Create your first trip
             </button>
           </div>
         )}
@@ -154,6 +157,7 @@ function Dashboard() {
 
       <CreateTripForm
         isOpen={isCreateModalOpen}
+        isFirstTrip={trips.length === 0}
         onClose={() => setIsCreateModalOpen(false)}
         onTripCreated={handleTripCreated}
       />

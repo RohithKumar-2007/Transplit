@@ -154,7 +154,7 @@ function RepaymentForm({
 
         <form className="trip-form" onSubmit={handleSubmit} noValidate>
           <p className="repayment-record-disclaimer" role="note">
-            Recording a repayment only updates Transplit&apos;s records — it does not transfer actual money.
+            Transplit records repayments but does not transfer money. Complete the payment separately and then record it here.
           </p>
 
           {submitError && (

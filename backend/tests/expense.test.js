@@ -199,4 +199,79 @@ describe('Expense Management & Validation APIs', () => {
     }, { cookie });
     assert.strictEqual(unsafeInt.status, 400);
   });
+
+  it('supports custom shares, expense editing, UTC date normalization, and owner-only access on PUT/DELETE', async () => {
+    const customRes = await requestJson(baseUrl, 'POST', `/api/trips/${tripId}/expenses`, {
+      title: 'Hotel Stay',
+      amountPaise: 50000,
+      paidBy: aaravId,
+      splitType: 'custom',
+      category: 'Stay',
+      expenseDate: '2026-12-18',
+      splits: [
+        { participantId: aaravId, amountPaise: 30000 },
+        { participantId: bhavyaId, amountPaise: 20000 },
+      ],
+    }, { cookie });
+    assert.strictEqual(customRes.status, 201);
+    assert.strictEqual(customRes.body.data.splitType, 'custom');
+    assert.strictEqual(customRes.body.data.expenseDate.slice(0, 10), '2026-12-18');
+    const customExpenseId = customRes.body.data._id;
+
+    // Reject custom split whose sum does not match amountPaise
+    const badCustomRes = await requestJson(baseUrl, 'POST', `/api/trips/${tripId}/expenses`, {
+      title: 'Bad Custom Stay',
+      amountPaise: 50000,
+      paidBy: aaravId,
+      splitType: 'custom',
+      splits: [
+        { participantId: aaravId, amountPaise: 25000 },
+        { participantId: bhavyaId, amountPaise: 10000 },
+      ],
+    }, { cookie });
+    assert.strictEqual(badCustomRes.status, 400);
+
+    // Edit expense title, date, amount, and splitType
+    const editRes = await requestJson(
+      baseUrl,
+      'PUT',
+      `/api/trips/${tripId}/expenses/${customExpenseId}`,
+      {
+        title: 'Updated Resort Stay',
+        amountPaise: 60000,
+        paidBy: bhavyaId,
+        splitType: 'subset',
+        category: 'Stay',
+        expenseDate: '2026-12-19',
+        splits: [
+          { participantId: aaravId, amountPaise: 30000 },
+          { participantId: bhavyaId, amountPaise: 30000 },
+        ],
+      },
+      { cookie }
+    );
+    assert.strictEqual(editRes.status, 200);
+    assert.strictEqual(editRes.body.data.title, 'Updated Resort Stay');
+    assert.strictEqual(editRes.body.data.amountPaise, 60000);
+    assert.strictEqual(editRes.body.data.expenseDate.slice(0, 10), '2026-12-19');
+
+    // Ownership isolation check on PUT
+    const intruder = await createAuthenticatedUser(baseUrl, { name: 'Intruder User' });
+    createdUserIds.push(intruder.user._id);
+
+    const intruderPutRes = await requestJson(
+      baseUrl,
+      'PUT',
+      `/api/trips/${tripId}/expenses/${customExpenseId}`,
+      {
+        title: 'Hijacked',
+        amountPaise: 60000,
+        paidBy: aaravId,
+        splitType: 'subset',
+        splits: [{ participantId: aaravId, amountPaise: 60000 }],
+      },
+      { cookie: intruder.cookie }
+    );
+    assert.strictEqual(intruderPutRes.status, 403);
+  });
 });

@@ -671,7 +671,215 @@
   }
 
   .form-actions .btn-primary,
-  .form-actions .btn-secondary {
+  .form-actions .btn-secondary,
+  .form-actions .btn-danger-solid {
     width: 100%;
   }
+
+  .custom-share-row {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .setup-stepper {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+/* Guided First-Trip Stepper & Creator Checkbox Card */
+.setup-stepper {
+  padding: 12px 24px;
+  background-color: var(--color-cream-50);
+  border-bottom: 1px solid var(--color-border-soft);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.setup-step {
+  flex: 1;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-soft);
+  background-color: var(--color-surface);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+.setup-step--active {
+  border-color: var(--color-forest-800);
+  background-color: var(--color-forest-50);
+  color: var(--color-forest-900);
+}
+
+.setup-step--done {
+  border-color: var(--color-forest-700);
+  background-color: var(--color-forest-100);
+  color: var(--color-forest-900);
+}
+
+.setup-ready-card {
+  padding: 18px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-cream-50);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.checkbox-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-cream-50);
+  cursor: pointer;
+}
+
+.checkbox-card input {
+  margin-top: 2px;
+  accent-color: var(--color-forest-800);
+  flex-shrink: 0;
+}
+
+.checkbox-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.checkbox-card-title {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--color-forest-900);
+}
+
+.checkbox-card-desc {
+  font-size: 0.8rem;
+  color: var(--color-text-secondary);
+}
+
+.form-input--readonly {
+  background-color: var(--color-cream-100);
+  color: var(--color-forest-900);
+  font-weight: 700;
+  cursor: default;
+}
+
+.form-warning-box {
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid #d9b571;
+  background-color: #fdf7e9;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.form-warning-title {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #7c5210;
+}
+
+.form-warning-text {
+  margin: 0;
+  font-size: 0.86rem;
+  color: #5c3d0b;
+  line-height: 1.45;
+}
+
+.form-warning-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.btn-danger-solid {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 9px 18px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-danger-strong);
+  background-color: var(--color-danger-strong);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-danger-solid:hover:not(:disabled) {
+  background-color: var(--color-danger-text);
+}
+
+/* Custom Shares Inputs */
+.custom-shares-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.custom-share-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(130px, 180px);
+  align-items: start;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-soft);
+  background-color: var(--color-cream-50);
+}
+
+.custom-share-person {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  min-width: 0;
+}
+
+.custom-share-input-col {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.custom-share-status {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.custom-share-status--matched {
+  border: 1px solid var(--color-forest-700);
+  background-color: var(--color-forest-50);
+  color: var(--color-forest-900);
+}
+
+.custom-share-status--mismatch {
+  border: 1px solid var(--color-danger-border);
+  background-color: var(--color-danger-bg);
+  color: var(--color-danger-text);
 }

@@ -12,7 +12,7 @@ export const EXPENSE_CATEGORIES = [
   'Other',
 ];
 
-export const SPLIT_TYPES = ['equal', 'subset'];
+export const SPLIT_TYPES = ['equal', 'subset', 'custom', 'itemized'];
 
 /**
  * Get today's local calendar date formatted as YYYY-MM-DD for date inputs.
@@ -81,16 +81,18 @@ export function validateExpenseForm({
   }
 
   if (!SPLIT_TYPES.includes(splitType)) {
-    errors.splitType = 'Select either Equal Split or Subset Split.';
+    errors.splitType = 'Select a valid split method.';
   }
 
-  const uniqueSelected = Array.from(new Set(selectedParticipantIds || []));
-  const allBelongToTrip = uniqueSelected.every((id) => validParticipantIds.has(id));
+  if (splitType === 'equal' || splitType === 'subset') {
+    const uniqueSelected = Array.from(new Set(selectedParticipantIds || []));
+    const allBelongToTrip = uniqueSelected.every((id) => validParticipantIds.has(id));
 
-  if (uniqueSelected.length === 0) {
-    errors.participants = 'Select at least one participant to share this expense.';
-  } else if (!allBelongToTrip || uniqueSelected.length !== (selectedParticipantIds || []).length) {
-    errors.participants = 'Selected participants must be unique members of this trip.';
+    if (uniqueSelected.length === 0) {
+      errors.participants = 'Select at least one participant to share this expense.';
+    } else if (!allBelongToTrip || uniqueSelected.length !== (selectedParticipantIds || []).length) {
+      errors.participants = 'Selected participants must be unique members of this trip.';
+    }
   }
 
   if (String(notes ?? '').trim().length > 300) {

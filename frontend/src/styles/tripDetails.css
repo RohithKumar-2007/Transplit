@@ -354,4 +354,63 @@
   .btn-friend-manage {
     width: 100%;
   }
+
+  .trip-summary-strip {
+    grid-template-columns: 1fr;
+    padding: 14px 16px;
+  }
+}
+
+/* Compact Trip Summary Strip & Participant Balance Tags */
+.trip-summary-strip {
+  padding: 14px 24px;
+  border-top: 1px solid var(--color-border-soft);
+  background-color: var(--color-cream-50);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.trip-summary-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.trip-summary-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.trip-summary-value {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--color-forest-900);
+}
+
+.friend-balance-tag {
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
+}
+
+.friend-balance--positive {
+  background-color: var(--color-forest-100);
+  color: var(--color-forest-900);
+}
+
+.friend-balance--negative {
+  background-color: var(--color-danger-bg);
+  color: var(--color-danger-text);
+}
+
+.friend-balance--settled {
+  background-color: var(--color-cream-100);
+  color: var(--color-text-secondary);
 }

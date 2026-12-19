@@ -40,6 +40,9 @@ async function apiRequest(path, { method = 'GET', body, signal, fallbackErrorMes
   if (!response.ok || !payload?.success) {
     const err = new Error(payload?.message || fallbackErrorMessage || 'Request failed.');
     err.status = response.status;
+    err.code = payload?.code || '';
+    err.requiresRepaymentReset = Boolean(payload?.requiresRepaymentReset);
+    err.repaymentCount = Number(payload?.repaymentCount || 0);
     throw err;
   }
 
@@ -122,10 +125,10 @@ export async function createTrip(tripData) {
   });
 }
 
-export async function addParticipant(tripId, name) {
+export async function addParticipant(tripId, name, isCreator = false) {
   return apiRequest(`/api/trips/${tripId}/participants`, {
     method: 'POST',
-    body: { name },
+    body: isCreator ? { name, isCreator: true } : { name },
     fallbackErrorMessage: 'Unable to add participant.',
   });
 }
@@ -142,6 +145,22 @@ export async function createExpense(tripId, expenseData) {
     method: 'POST',
     body: expenseData,
     fallbackErrorMessage: 'Unable to save expense.',
+  });
+}
+
+export async function updateExpense(tripId, expenseId, expenseData) {
+  return apiRequest(`/api/trips/${tripId}/expenses/${expenseId}`, {
+    method: 'PUT',
+    body: expenseData,
+    fallbackErrorMessage: 'Unable to update expense.',
+  });
+}
+
+export async function deleteExpense(tripId, expenseId, { resetRepayments = false } = {}) {
+  const query = resetRepayments ? '?resetRepayments=true' : '';
+  return apiRequest(`/api/trips/${tripId}/expenses/${expenseId}${query}`, {
+    method: 'DELETE',
+    fallbackErrorMessage: 'Unable to delete expense.',
   });
 }
 

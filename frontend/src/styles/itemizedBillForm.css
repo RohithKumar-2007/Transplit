@@ -304,6 +304,7 @@
 
 @media (max-width: 640px) {
   .itemized-item-grid,
+  .itemized-item-fields,
   .itemized-summary-totals {
     grid-template-columns: 1fr;
   }
@@ -330,4 +331,69 @@
   .itemized-item-card {
     padding: 12px;
   }
+}
+
+/* Integrated Itemized Bill Mode Inside AddExpenseForm */
+.itemized-item-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.itemized-item-index {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--color-forest-900);
+}
+
+.itemized-item-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 0.85fr);
+  gap: 10px;
+}
+
+.itemized-item-participants {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.item-participant-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+
+.item-participant-chip input {
+  accent-color: var(--color-forest-800);
+}
+
+.item-participant-chip--checked {
+  border-color: var(--color-forest-800);
+  background-color: var(--color-forest-50);
+  color: var(--color-forest-900);
+}
+
+.itemized-bill-totals {
+  margin-top: 8px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-forest-50);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  font-size: 0.88rem;
+  color: var(--color-forest-900);
 }

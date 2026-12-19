@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
+import { useAuth } from '../context/authContextInstance';
 import { addParticipant, fetchTripById, removeParticipant } from '../utils/api';
 import { getParticipantInitials } from '../utils/tripHelpers';
 import { useModalEscape } from '../utils/useModalEscape';
 import '../styles/modal.css';
 
 function ParticipantsManager({ trip, onClose, onParticipantsUpdated }) {
+  const { user } = useAuth();
   const [participants, setParticipants] = useState(
     Array.isArray(trip.participants) ? trip.participants : []
   );
@@ -118,6 +120,40 @@ function ParticipantsManager({ trip, onClose, onParticipantsUpdated }) {
     }
   };
 
+  const creatorNameLower = String(user?.name || '').trim().toLowerCase();
+  const isCreatorIncluded = Boolean(
+    creatorNameLower &&
+      participants.some(
+        (p) =>
+          p.isCreator ||
+          (user?._id && p.userId === user._id) ||
+          String(p.name || '').trim().toLowerCase() === creatorNameLower
+      )
+  );
+
+  const handleIncludeCreator = async () => {
+    if (!user?.name || isAdding || loading || isCreatorIncluded) {
+      return;
+    }
+
+    setInputError('');
+    setActionError('');
+    setSuccessMessage('');
+    setIsAdding(true);
+
+    try {
+      const newParticipant = await addParticipant(trip._id, user.name.trim(), true);
+      const updatedList = [...participants, newParticipant];
+      setParticipants(updatedList);
+      setSuccessMessage(`${newParticipant.name} (You) added to trip.`);
+      onParticipantsUpdated(trip._id, updatedList);
+    } catch (err) {
+      setActionError(err.message || 'Failed to add you to this trip.');
+    } finally {
+      setIsAdding(false);
+    }
+  };
+
   const countLabel =
     participants.length === 1 ? '1 friend' : `${participants.length} friends`;
   const trimmedDestination =
@@ -151,9 +187,21 @@ function ParticipantsManager({ trip, onClose, onParticipantsUpdated }) {
 
         <div className="participants-body">
           <form className="participant-add-form" onSubmit={handleAddParticipant} noValidate>
-            <label htmlFor="participant-name-input" className="form-label">
-              Add Friend
-            </label>
+            <div className="form-label-row">
+              <label htmlFor="participant-name-input" className="form-label">
+                Add Friend
+              </label>
+              {!loading && !fetchError && !isCreatorIncluded && user?.name && (
+                <button
+                  type="button"
+                  className="btn-secondary-sm"
+                  disabled={isAdding}
+                  onClick={handleIncludeCreator}
+                >
+                  + Include me ({user.name})
+                </button>
+              )}
+            </div>
             <p className="state-description" style={{ fontSize: '0.82rem' }}>
               Friends do not need a Transplit account to split expenses with you.
             </p>
@@ -231,7 +279,10 @@ function ParticipantsManager({ trip, onClose, onParticipantsUpdated }) {
                       <span className="participant-avatar" aria-hidden="true">
                         {getParticipantInitials(participant.name)}
                       </span>
-                      <span className="participant-name">{participant.name}</span>
+                      <span className="participant-name">
+                        {participant.name}
+                        {participant.isCreator ? ' (You)' : ''}
+                      </span>
                     </div>
 
                     {isConfirming ? (
