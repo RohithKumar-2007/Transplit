@@ -46,7 +46,7 @@ All monetary arithmetic runs in **integer paise** (`₹1.00 = 100 paise`) valida
 |---|---|---|---|---|
 | 1. Roadside Momos | Aarav | `₹400` | Equal split across 4 (`40000 ÷ 4`) | Aarav `₹100`, Bhavya `₹100`, Charan `₹100`, Diya `₹100` |
 | 2. Shared Sumo Cab | Bhavya | `₹900` | Subset split across `[Bhavya, Charan, Diya]` (`90000 ÷ 3`) | Aarav `₹0`, Bhavya `₹300`, Charan `₹300`, Diya `₹300` |
-| 3. Bomdila Restaurant | Charan | `₹1,110` | Thukpa `₹600 + 5% = ₹630 ÷ 3`; Platter `₹400 + 18% = ₹472` to Diya; Water `₹8 + 0% = ₹8 ÷ 4` | Aarav `₹212`, Bhavya `₹212`, Charan `₹212`, Diya `₹474` |
+| 3. Bomdila Restaurant | Charan | `₹1,110` | Thukpa (`₹600 + 5% GST = ₹630`) shared by **Aarav, Bhavya, and Charan** (`₹210` each); Special Platter (`₹400 + 18% GST = ₹472`) assigned to **Diya**; Bottled Water (`₹8 + 0% GST = ₹8`) shared by all 4 (`₹2` each) | Aarav `₹212`, Bhavya `₹212`, Charan `₹212`, Diya `₹474` |
 
 - **Final Balances (`₹2,410` total):** Aarav `+₹88`, Bhavya `+₹288`, Charan `+₹498`, Diya `-₹874`.
 - **Suggested Settlement (`3` transfers):** Diya pays Charan `₹498`, Diya pays Bhavya `₹288`, Diya pays Aarav `₹88`.
@@ -95,11 +95,12 @@ npm test        # Full integration tests (requires isolated MONGO_URI pointing t
 
 ---
 
-## Deployment Configuration
+## Deployment Configuration & Release Status
 
-- **Frontend (Vercel):** Root directory `frontend`, build `npm run build`, output `dist`, SPA fallback rewrites in `frontend/vercel.json`, env var `VITE_API_URL`.
-- **Backend (Render):** Root directory `backend`, start `npm start`, health check `/health`, CORS methods `GET,POST,PUT,DELETE,OPTIONS`, env vars `PORT`, `MONGO_URI`, `CLIENT_URL`, `JWT_SECRET`.
-- *(Note: `origin/main` at commit `1177db0` reflects the earlier simplified release; local enhancements including custom shares, itemized UI mode, expense editing/deletion, guided setup, and creator opt-in/out require committing and pushing before Render/Vercel reflect them.)*
+- **Repository (`main`):** [RohithKumar-2007/Transplit](https://github.com/RohithKumar-2007/Transplit) — all latest enhancements (guided first-trip setup, creator opt-in/opt-out, custom shares, optional itemized GST bills, expense editing/deletion, repayment history clarity, and responsive/accessibility polish) are committed to `main` (commit `ad65e59` onward).
+- **Frontend (Vercel):** `https://transplit-expense-splitter.vercel.app` (Root: `frontend`, Build: `npm run build`, Output: `dist`, SPA fallback rewrites in `frontend/vercel.json`, env var `VITE_API_URL` pointing to the Render backend).
+- **Backend (Render):** `https://transplit-backend.onrender.com` (Root: `backend`, Start: `npm start`, Health check: `/health`, CORS methods: `GET,POST,PUT,DELETE,OPTIONS`, env vars: `PORT`, `MONGO_URI`, `CLIENT_URL`, `JWT_SECRET`).
+- **Database (MongoDB Atlas):** Dedicated `transplit` database.
 
 ---
 
